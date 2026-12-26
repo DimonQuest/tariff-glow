@@ -54,7 +54,9 @@ namespace DeepSeekWorkTime.UI
             WidgetTheme theme,
             bool closeHover,
             bool themeHover,
-            bool utcHover)
+            bool utcHover,
+            bool autostartEnabled,
+            bool autostartHover)
         {
             WidgetThemePalette palette = WidgetThemePalette.For(theme);
 
@@ -70,6 +72,7 @@ namespace DeepSeekWorkTime.UI
             DrawClock(graphics, state, accent, palette);
             DrawZoneLabel(graphics, state, size, palette);
             DrawUtcCheckbox(graphics, useUtc, utcHover, palette);
+            DrawAutostartCheckbox(graphics, autostartEnabled, autostartHover, palette);
             DrawCountdown(graphics, state, size, palette);
             DrawThemeButton(graphics, theme, themeHover, palette);
             DrawCloseButton(graphics, closeHover, palette);
@@ -192,8 +195,47 @@ namespace DeepSeekWorkTime.UI
         private void DrawUtcCheckbox(Graphics graphics, bool useUtc, bool hover, WidgetThemePalette palette)
         {
             float s = _scale;
+            DrawCheckbox(
+                graphics,
+                "UTC",
+                useUtc,
+                hover,
+                palette,
+                WidgetLayout.UtcCheckboxHitBounds(s),
+                WidgetLayout.UtcCheckboxBox(s),
+                WidgetLayout.UtcLabelBounds(s));
+        }
+
+        private void DrawAutostartCheckbox(
+            Graphics graphics,
+            bool autostartEnabled,
+            bool hover,
+            WidgetThemePalette palette)
+        {
+            float s = _scale;
+            DrawCheckbox(
+                graphics,
+                "Автозапуск",
+                autostartEnabled,
+                hover,
+                palette,
+                WidgetLayout.AutostartCheckboxHitBounds(s),
+                WidgetLayout.AutostartCheckboxBox(s),
+                WidgetLayout.AutostartLabelBounds(s));
+        }
+
+        private void DrawCheckbox(
+            Graphics graphics,
+            string label,
+            bool isChecked,
+            bool hover,
+            WidgetThemePalette palette,
+            RectangleF hitBounds,
+            RectangleF box,
+            RectangleF labelRect)
+        {
+            float s = _scale;
             Color opaqueBackground = palette.OpaqueBackground;
-            RectangleF hitBounds = WidgetLayout.UtcCheckboxHitBounds(s);
 
             if (hover)
             {
@@ -204,10 +246,9 @@ namespace DeepSeekWorkTime.UI
                 }
             }
 
-            RectangleF box = WidgetLayout.UtcCheckboxBox(s);
             using (GraphicsPath boxPath = CreateRoundedRectangle(box, 3.5f * s))
             {
-                Color fillColor = useUtc
+                Color fillColor = isChecked
                     ? Blend(opaqueBackground, palette.PrimaryText, 36)
                     : opaqueBackground;
                 using (SolidBrush fill = new SolidBrush(fillColor))
@@ -225,7 +266,7 @@ namespace DeepSeekWorkTime.UI
                 }
             }
 
-            if (useUtc)
+            if (isChecked)
             {
                 using (Pen check = new Pen(palette.PrimaryText, Math.Max(1.5f, 2f * s)))
                 {
@@ -243,11 +284,10 @@ namespace DeepSeekWorkTime.UI
                 }
             }
 
-            RectangleF labelRect = WidgetLayout.UtcLabelBounds(s);
             using (StringFormat format = CreateFormat(StringAlignment.Near))
             using (SolidBrush brush = new SolidBrush(palette.PrimaryText))
             {
-                graphics.DrawString("UTC", _smallFont, brush, labelRect, format);
+                graphics.DrawString(label, _smallFont, brush, labelRect, format);
             }
         }
 

@@ -17,14 +17,17 @@ namespace DeepSeekWorkTime.UI
         private readonly System.Threading.Timer _holidayTimer;
         private readonly SettingsStore _settingsStore;
         private readonly WidgetSettings _settings;
+        private readonly AutostartService _autostart;
         private readonly ToolTip _toolTip;
         private HolidayCalendar _holidays;
         private WidgetRenderer _renderer;
         private WorkTimeState _state;
         private Bitmap _paintSurface;
+        private bool _autostartEnabled;
         private bool _closeHover;
         private bool _themeHover;
         private bool _utcHover;
+        private bool _autostartHover;
         private int _holidayRefreshRunning;
 
         public WidgetForm()
@@ -41,6 +44,10 @@ namespace DeepSeekWorkTime.UI
 
             _settingsStore = new SettingsStore(paths);
             _settings = _settingsStore.Load();
+            _autostart = new AutostartService(
+                new WindowsRunRegistry(),
+                Application.ExecutablePath,
+                AppLog.Write);
             _holidayLoader = new HolidayLoader(
                 paths.DataDirectory,
                 delegate { return DateTimeOffset.UtcNow; },
@@ -65,6 +72,7 @@ namespace DeepSeekWorkTime.UI
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = true;
             TopMost = false;
+            WindowState = FormWindowState.Normal;
             MaximizeBox = false;
             MinimizeBox = true;
             AutoScaleMode = AutoScaleMode.None;
@@ -96,6 +104,7 @@ namespace DeepSeekWorkTime.UI
 
             ApplyScale(GetWindowDpi(Handle) / 96f);
             ApplyInitialPosition();
+            _autostartEnabled = _autostart.SynchronizeOnStartup();
             UpdateState();
             ScheduleNextTick();
             _timer.Start();
@@ -157,7 +166,9 @@ namespace DeepSeekWorkTime.UI
                     _settings.Theme,
                     _closeHover,
                     _themeHover,
-                    _utcHover);
+                    _utcHover,
+                    _autostartEnabled,
+                    _autostartHover);
             }
 
             IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
@@ -279,9 +290,7 @@ namespace DeepSeekWorkTime.UI
             base.OnMouseDown(e);
 
             if (e.Button == MouseButtons.Left &&
-                !IsOverCloseButton(e.X, e.Y) &&
-                !IsOverThemeButton(e.X, e.Y) &&
-                !IsOverUtcCheckbox(e.X, e.Y))
+                !WidgetLayout.IsOverControl(_renderer.Scale, e.X, e.Y))
             {
                 NativeMethods.ReleaseCapture();
                 NativeMethods.SendMessage(
@@ -324,6 +333,10 @@ namespace DeepSeekWorkTime.UI
             else if (IsOverUtcCheckbox(e.X, e.Y))
             {
                 ToggleUtc();
+            }
+            else if (IsOverAutostartCheckbox(e.X, e.Y))
+            {
+                ToggleAutostart();
             }
         }
 
@@ -496,6 +509,11 @@ namespace DeepSeekWorkTime.UI
             return WidgetLayout.IsOverUtcCheckbox(_renderer.Scale, x, y);
         }
 
+        private bool IsOverAutostartCheckbox(int x, int y)
+        {
+            return WidgetLayout.IsOverAutostartCheckbox(_renderer.Scale, x, y);
+        }
+
         private static float GetWindowDpi(IntPtr windowHandle)
         {
             try
@@ -524,6 +542,22 @@ namespace DeepSeekWorkTime.UI
             _settings.UseUtc = !_settings.UseUtc;
             UpdateState();
             SaveSettings();
+            PaintLayeredWindow();
+        }
+
+        private void ToggleAutostart()
+        {
+            bool desired = !_autostartEnabled;
+            bool actual = _autostart.SetEnabled(desired);
+            if (actual != desired)
+            {
+                AppLog.Write(
+                    desired
+                        ? "Автозапуск не включён: состояние чекбокса возвращено в выключенное."
+                        : "Автозапуск не выключен: состояние чекбокса возвращено во включённое.");
+            }
+
+            _autostartEnabled = actual;
             PaintLayeredWindow();
         }
 
@@ -562,13 +596,19 @@ namespace DeepSeekWorkTime.UI
             bool closeHover = IsOverCloseButton(x, y);
             bool themeHover = IsOverThemeButton(x, y);
             bool utcHover = IsOverUtcCheckbox(x, y);
+            bool autostartHover = IsOverAutostartCheckbox(x, y);
             bool themeHoverChanged = _themeHover != themeHover;
-            bool changed = _closeHover != closeHover || _themeHover != themeHover || _utcHover != utcHover;
+            bool changed =
+                _closeHover != closeHover ||
+                _themeHover != themeHover ||
+                _utcHover != utcHover ||
+                _autostartHover != autostartHover;
 
             _closeHover = closeHover;
             _themeHover = themeHover;
             _utcHover = utcHover;
-            Cursor = (closeHover || themeHover || utcHover) ? Cursors.Hand : Cursors.Default;
+            _autostartHover = autostartHover;
+            Cursor = (closeHover || themeHover || utcHover || autostartHover) ? Cursors.Hand : Cursors.Default;
 
             if (themeHoverChanged)
             {
