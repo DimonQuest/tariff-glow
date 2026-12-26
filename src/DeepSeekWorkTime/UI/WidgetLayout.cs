@@ -12,6 +12,10 @@ namespace DeepSeekWorkTime.UI
         public const int LogicalHeight = 230;
         public const int EdgeMargin = 16;
 
+        private const float ThemeButtonLeft = 258f;
+        private const float ThemeButtonTop = 10f;
+        private const float ThemeButtonSize = 30f;
+
         private const float CloseButtonLeft = 296f;
         private const float CloseButtonTop = 10f;
         private const float CloseButtonSize = 30f;
@@ -29,6 +33,20 @@ namespace DeepSeekWorkTime.UI
             return new Size(
                 (int)Math.Round(LogicalWidth * scale),
                 (int)Math.Round(LogicalHeight * scale));
+        }
+
+        public static RectangleF ThemeButtonBounds(float scale)
+        {
+            return new RectangleF(
+                ThemeButtonLeft * scale,
+                ThemeButtonTop * scale,
+                ThemeButtonSize * scale,
+                ThemeButtonSize * scale);
+        }
+
+        public static bool IsOverThemeButton(float scale, int x, int y)
+        {
+            return ThemeButtonBounds(scale).Contains(x, y);
         }
 
         public static RectangleF CloseButtonBounds(float scale)

@@ -49,7 +49,15 @@ namespace DeepSeekWorkTime.Settings
                 {
                     DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(WidgetSettings));
                     WidgetSettings settings = serializer.ReadObject(stream) as WidgetSettings;
-                    return settings ?? new WidgetSettings();
+                    if (settings == null)
+                    {
+                        return new WidgetSettings();
+                    }
+
+                    // Нормализуем тему, чтобы отсутствующее или неизвестное значение
+                    // сохранялось как тёмная тема по умолчанию.
+                    settings.Theme = settings.Theme;
+                    return settings;
                 }
             }
             catch (SerializationException)

@@ -7,21 +7,18 @@ using DeepSeekWorkTime.WorkTime;
 namespace DeepSeekWorkTime.UI
 {
     /// <summary>
-    /// Ручная отрисовка карточки виджета в тёмной теме.
+    /// Ручная отрисовка карточки виджета в тёмной, светлой и прозрачной темах.
+    /// Все темы используют один путь отрисовки; различается только палитра и
+    /// альфа-канал фона (255 для тёмной и светлой, 191 для прозрачной).
     /// </summary>
     internal sealed class WidgetRenderer : IDisposable
     {
-        private static readonly Color Background = Color.FromArgb(0x12, 0x17, 0x1D);
-        private static readonly Color PrimaryText = Color.FromArgb(0xEA, 0xF0, 0xF7);
-        private static readonly Color MutedText = Color.FromArgb(0x8B, 0x99, 0xAA);
-        private static readonly Color CheapTimeColor = Color.FromArgb(0x3D, 0xE0, 0x8A);
-        private static readonly Color ExpensiveTimeColor = Color.FromArgb(0xFF, 0x6B, 0x6E);
-
         private float _scale;
         private Font _badgeFont;
         private Font _clockFont;
         private Font _smallFont;
         private Font _countdownValueFont;
+        private Font _themeIconFont;
 
         public WidgetRenderer(float scale)
         {
@@ -42,10 +39,11 @@ namespace DeepSeekWorkTime.UI
 
             DisposeFonts();
             _scale = scale;
-            _badgeFont = CreateFont(14.5f, FontStyle.Bold);
-            _clockFont = CreateFont(62f, FontStyle.Bold);
-            _smallFont = CreateFont(13.5f, FontStyle.Regular);
-            _countdownValueFont = CreateFont(18f, FontStyle.Bold);
+            _badgeFont = CreateFont("Segoe UI", 14.5f, FontStyle.Bold);
+            _clockFont = CreateFont("Segoe UI", 62f, FontStyle.Bold);
+            _smallFont = CreateFont("Segoe UI", 13.5f, FontStyle.Regular);
+            _countdownValueFont = CreateFont("Segoe UI", 18f, FontStyle.Bold);
+            _themeIconFont = CreateFont("Segoe UI Symbol", 16.5f, FontStyle.Regular);
         }
 
         public void Paint(
@@ -53,23 +51,28 @@ namespace DeepSeekWorkTime.UI
             Size size,
             WorkTimeState state,
             bool useUtc,
+            WidgetTheme theme,
             bool closeHover,
+            bool themeHover,
             bool utcHover)
         {
+            WidgetThemePalette palette = WidgetThemePalette.For(theme);
+
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
             graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            graphics.Clear(Background);
+            graphics.Clear(palette.Background);
 
-            Color accent = state.IsCheapTime ? CheapTimeColor : ExpensiveTimeColor;
+            Color accent = state.IsCheapTime ? palette.CheapTimeColor : palette.ExpensiveTimeColor;
 
             DrawWindowGlow(graphics, size, accent);
             DrawBadge(graphics, state, accent);
-            DrawClock(graphics, state, accent);
-            DrawZoneLabel(graphics, state, size);
-            DrawUtcCheckbox(graphics, useUtc, utcHover);
-            DrawCountdown(graphics, state, size);
-            DrawCloseButton(graphics, closeHover);
+            DrawClock(graphics, state, accent, palette);
+            DrawZoneLabel(graphics, state, size, palette);
+            DrawUtcCheckbox(graphics, useUtc, utcHover, palette);
+            DrawCountdown(graphics, state, size, palette);
+            DrawThemeButton(graphics, theme, themeHover, palette);
+            DrawCloseButton(graphics, closeHover, palette);
         }
 
         public void Dispose()
@@ -77,9 +80,9 @@ namespace DeepSeekWorkTime.UI
             DisposeFonts();
         }
 
-        private Font CreateFont(float logicalPixels, FontStyle style)
+        private Font CreateFont(string family, float logicalPixels, FontStyle style)
         {
-            return new Font("Segoe UI", logicalPixels * _scale, style, GraphicsUnit.Pixel);
+            return new Font(family, logicalPixels * _scale, style, GraphicsUnit.Pixel);
         }
 
         private void DisposeFonts()
@@ -88,6 +91,7 @@ namespace DeepSeekWorkTime.UI
             DisposeFont(ref _clockFont);
             DisposeFont(ref _smallFont);
             DisposeFont(ref _countdownValueFont);
+            DisposeFont(ref _themeIconFont);
         }
 
         private static void DisposeFont(ref Font font)
@@ -157,43 +161,44 @@ namespace DeepSeekWorkTime.UI
                 graphics.FillEllipse(dotBrush, dotCenterX - radius, dotCenterY - radius, radius * 2f, radius * 2f);
             }
 
-            RectangleF badgeRect = new RectangleF(32f * s, 8f * s, 236f * s, 34f * s);
+            RectangleF badgeRect = new RectangleF(32f * s, 8f * s, 226f * s, 34f * s);
             using (StringFormat format = CreateFormat(StringAlignment.Near))
             {
                 DrawGlowText(graphics, state.PeriodLabel, _badgeFont, badgeRect, format, accent, accent, 1.8f * s);
             }
         }
 
-        private void DrawClock(Graphics graphics, WorkTimeState state, Color accent)
+        private void DrawClock(Graphics graphics, WorkTimeState state, Color accent, WidgetThemePalette palette)
         {
             float s = _scale;
             RectangleF clockRect = new RectangleF(4f * s, 42f * s, 332f * s, 88f * s);
             using (StringFormat format = CreateFormat(StringAlignment.Center))
             {
-                DrawGlowText(graphics, state.ClockText, _clockFont, clockRect, format, PrimaryText, accent, 3.1f * s);
+                DrawGlowText(graphics, state.ClockText, _clockFont, clockRect, format, palette.PrimaryText, accent, 3.1f * s);
             }
         }
 
-        private void DrawZoneLabel(Graphics graphics, WorkTimeState state, Size size)
+        private void DrawZoneLabel(Graphics graphics, WorkTimeState state, Size size, WidgetThemePalette palette)
         {
             float s = _scale;
             RectangleF zoneRect = new RectangleF(0f, 127f * s, size.Width, 20f * s);
             using (StringFormat format = CreateFormat(StringAlignment.Center))
-            using (SolidBrush brush = new SolidBrush(MutedText))
+            using (SolidBrush brush = new SolidBrush(palette.MutedText))
             {
                 graphics.DrawString(state.ZoneLabel, _smallFont, brush, zoneRect, format);
             }
         }
 
-        private void DrawUtcCheckbox(Graphics graphics, bool useUtc, bool hover)
+        private void DrawUtcCheckbox(Graphics graphics, bool useUtc, bool hover, WidgetThemePalette palette)
         {
             float s = _scale;
+            Color opaqueBackground = palette.OpaqueBackground;
             RectangleF hitBounds = WidgetLayout.UtcCheckboxHitBounds(s);
 
             if (hover)
             {
                 using (GraphicsPath path = CreateRoundedRectangle(hitBounds, 7f * s))
-                using (SolidBrush hoverBrush = new SolidBrush(WithAlpha(PrimaryText, 20)))
+                using (SolidBrush hoverBrush = new SolidBrush(Blend(opaqueBackground, palette.PrimaryText, 20)))
                 {
                     graphics.FillPath(hoverBrush, path);
                 }
@@ -202,12 +207,17 @@ namespace DeepSeekWorkTime.UI
             RectangleF box = WidgetLayout.UtcCheckboxBox(s);
             using (GraphicsPath boxPath = CreateRoundedRectangle(box, 3.5f * s))
             {
-                using (SolidBrush fill = new SolidBrush(useUtc ? WithAlpha(PrimaryText, 36) : WithAlpha(PrimaryText, 0)))
+                Color fillColor = useUtc
+                    ? Blend(opaqueBackground, palette.PrimaryText, 36)
+                    : opaqueBackground;
+                using (SolidBrush fill = new SolidBrush(fillColor))
                 {
                     graphics.FillPath(fill, boxPath);
                 }
 
-                Color borderColor = hover ? PrimaryText : WithAlpha(PrimaryText, 190);
+                Color borderColor = hover
+                    ? palette.PrimaryText
+                    : Blend(opaqueBackground, palette.PrimaryText, 190);
                 using (Pen border = new Pen(borderColor, Math.Max(1f, 1.4f * s)))
                 {
                     border.LineJoin = LineJoin.Round;
@@ -217,7 +227,7 @@ namespace DeepSeekWorkTime.UI
 
             if (useUtc)
             {
-                using (Pen check = new Pen(PrimaryText, Math.Max(1.5f, 2f * s)))
+                using (Pen check = new Pen(palette.PrimaryText, Math.Max(1.5f, 2f * s)))
                 {
                     check.StartCap = LineCap.Round;
                     check.EndCap = LineCap.Round;
@@ -235,13 +245,13 @@ namespace DeepSeekWorkTime.UI
 
             RectangleF labelRect = WidgetLayout.UtcLabelBounds(s);
             using (StringFormat format = CreateFormat(StringAlignment.Near))
-            using (SolidBrush brush = new SolidBrush(PrimaryText))
+            using (SolidBrush brush = new SolidBrush(palette.PrimaryText))
             {
                 graphics.DrawString("UTC", _smallFont, brush, labelRect, format);
             }
         }
 
-        private void DrawCountdown(Graphics graphics, WorkTimeState state, Size size)
+        private void DrawCountdown(Graphics graphics, WorkTimeState state, Size size, WidgetThemePalette palette)
         {
             float s = _scale;
             float top = 180f * s;
@@ -257,8 +267,8 @@ namespace DeepSeekWorkTime.UI
                 float startX = (size.Width - totalWidth) / 2f;
 
                 using (StringFormat drawFormat = CreateFormat(StringAlignment.Near))
-                using (SolidBrush labelBrush = new SolidBrush(MutedText))
-                using (SolidBrush valueBrush = new SolidBrush(PrimaryText))
+                using (SolidBrush labelBrush = new SolidBrush(palette.MutedText))
+                using (SolidBrush valueBrush = new SolidBrush(palette.PrimaryText))
                 {
                     RectangleF labelRect = new RectangleF(startX, top, labelSize.Width + 2f * s, height);
                     RectangleF valueRect = new RectangleF(startX + labelSize.Width + gap, top, valueSize.Width + 2f * s, height);
@@ -268,7 +278,33 @@ namespace DeepSeekWorkTime.UI
             }
         }
 
-        private void DrawCloseButton(Graphics graphics, bool closeHover)
+        private void DrawThemeButton(Graphics graphics, WidgetTheme theme, bool themeHover, WidgetThemePalette palette)
+        {
+            float s = _scale;
+            RectangleF bounds = WidgetLayout.ThemeButtonBounds(s);
+
+            if (themeHover)
+            {
+                using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * s))
+                using (SolidBrush hoverBrush = new SolidBrush(Blend(palette.OpaqueBackground, palette.PrimaryText, 22)))
+                {
+                    graphics.FillPath(hoverBrush, path);
+                }
+            }
+
+            string icon = WidgetThemeRules.NextIcon(theme);
+            Color color = themeHover
+                ? palette.PrimaryText
+                : Blend(palette.OpaqueBackground, palette.MutedText, 220);
+
+            using (StringFormat format = CreateFormat(StringAlignment.Center))
+            using (SolidBrush brush = new SolidBrush(color))
+            {
+                graphics.DrawString(icon, _themeIconFont, brush, bounds, format);
+            }
+        }
+
+        private void DrawCloseButton(Graphics graphics, bool closeHover, WidgetThemePalette palette)
         {
             float s = _scale;
             RectangleF bounds = WidgetLayout.CloseButtonBounds(s);
@@ -276,7 +312,7 @@ namespace DeepSeekWorkTime.UI
             if (closeHover)
             {
                 using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * s))
-                using (SolidBrush hoverBrush = new SolidBrush(WithAlpha(PrimaryText, 22)))
+                using (SolidBrush hoverBrush = new SolidBrush(Blend(palette.OpaqueBackground, palette.PrimaryText, 22)))
                 {
                     graphics.FillPath(hoverBrush, path);
                 }
@@ -285,7 +321,9 @@ namespace DeepSeekWorkTime.UI
             float centerX = bounds.X + bounds.Width / 2f;
             float centerY = bounds.Y + bounds.Height / 2f;
             float arm = 5f * s;
-            Color color = closeHover ? PrimaryText : WithAlpha(MutedText, 220);
+            Color color = closeHover
+                ? palette.PrimaryText
+                : Blend(palette.OpaqueBackground, palette.MutedText, 220);
 
             using (Pen pen = new Pen(color, Math.Max(1f, 1.8f * s)))
             {
@@ -370,6 +408,21 @@ namespace DeepSeekWorkTime.UI
         private static Color WithAlpha(Color color, int alpha)
         {
             return Color.FromArgb(alpha, color.R, color.G, color.B);
+        }
+
+        /// <summary>
+        /// Смешивает цвет переднего плана с непрозрачным фоном и возвращает
+        /// полностью непрозрачный цвет, чтобы элементы управления не просвечивали
+        /// в прозрачной теме.
+        /// </summary>
+        private static Color Blend(Color background, Color foreground, int alpha)
+        {
+            int a = Math.Max(0, Math.Min(255, alpha));
+            int inverse = 255 - a;
+            int red = (background.R * inverse + foreground.R * a + 127) / 255;
+            int green = (background.G * inverse + foreground.G * a + 127) / 255;
+            int blue = (background.B * inverse + foreground.B * a + 127) / 255;
+            return Color.FromArgb(255, red, green, blue);
         }
     }
 }
