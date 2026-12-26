@@ -16,6 +16,8 @@ if (-not (Test-Path -LiteralPath $csc)) {
 
 $sourceRoot = Join-Path $root 'src\DeepSeekWorkTime'
 $workTimeRoot = Join-Path $sourceRoot 'WorkTime'
+$settingsRoot = Join-Path $sourceRoot 'Settings'
+$windowPlacementSource = Join-Path $sourceRoot 'UI\WindowPlacement.cs'
 $testsRoot = Join-Path $root 'tests\DeepSeekWorkTime.Tests'
 $artifactsRoot = Join-Path $root 'artifacts'
 $distRoot = Join-Path $root 'dist'
@@ -36,10 +38,14 @@ if (Test-Path -LiteralPath $appExe) {
 $compilerArgs = @('/nologo', '/platform:anycpu', '/optimize+', '/codepage:65001')
 $testSources = @()
 $testSources += Get-ChildItem -LiteralPath $workTimeRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
+$testSources += Get-ChildItem -LiteralPath $settingsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
+$testSources += $windowPlacementSource
 $testSources += Get-ChildItem -LiteralPath $testsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 
 Write-Host 'Компиляция тестов...'
-& $csc @compilerArgs '/target:exe' ("/out:" + $testExe) @testSources
+& $csc @compilerArgs '/target:exe' `
+    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Runtime.Serialization.dll' `
+    ("/out:" + $testExe) @testSources
 if ($LASTEXITCODE -ne 0) {
     throw 'Не удалось скомпилировать тесты.'
 }
@@ -55,7 +61,7 @@ $appSources = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -Filter '*.cs' |
 Write-Host 'Сборка DeepSeekWorkTime.exe...'
 & $csc @compilerArgs '/target:winexe' `
     ("/win32manifest:" + $manifest) `
-    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' `
+    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' '/r:System.Runtime.Serialization.dll' `
     ("/out:" + $appExe) @appSources
 if ($LASTEXITCODE -ne 0) {
     throw 'Не удалось собрать приложение.'

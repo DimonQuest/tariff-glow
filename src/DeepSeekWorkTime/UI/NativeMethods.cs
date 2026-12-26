@@ -8,6 +8,7 @@ namespace DeepSeekWorkTime.UI
         public const int WmNcLButtonDown = 0x00A1;
         public const int HtCaption = 2;
         public const int WmDpiChanged = 0x02E0;
+        public const int WmExitSizeMove = 0x0232;
 
         public static readonly IntPtr DpiAwarenessContextPerMonitorAwareV2 = new IntPtr(-4);
 

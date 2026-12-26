@@ -52,6 +52,12 @@ namespace DeepSeekWorkTime.Tests
             tests.Add(new TestCase(
                 "До Следующего переключения отсчёт никогда не равен нулю",
                 CountdownIsNeverZeroBeforeSwitch));
+            tests.Add(new TestCase(
+                "В режиме UTC часы показывают UTC и подпись UTC",
+                UtcModeShowsUtcClockAndLabel));
+            tests.Add(new TestCase(
+                "Переключатель UTC меняет только часы и подпись зоны",
+                UtcModeDoesNotChangePeriodOrCountdown));
         }
 
         private static void BeforeFirstExpensiveIntervalIsCheap()
@@ -269,6 +275,60 @@ namespace DeepSeekWorkTime.Tests
             TestAssert.Equal(TariffPeriod.ExpensiveTime, atSwitch.Period, "В момент Следующего переключения уже идёт Дорогое время");
         }
 
+        private static void UtcModeShowsUtcClockAndLabel()
+        {
+            WorkTimeState utc = At(2026, 12, 26, 20, 6, 46, localZone: Moscow, displayMode: ClockDisplayMode.Utc);
+            TestAssert.Equal("20:06:46", utc.ClockText, "Часы в UTC");
+            TestAssert.Equal("UTC", utc.ZoneLabel, "Подпись зоны в режиме UTC");
+
+            WorkTimeState local = At(2026, 12, 26, 20, 6, 46, localZone: Moscow, displayMode: ClockDisplayMode.Local);
+            TestAssert.Equal("23:06:46", local.ClockText, "Часы в местном времени");
+            TestAssert.Equal("местное", local.ZoneLabel, "Подпись зоны в местном режиме");
+
+            WorkTimeState utcAtBoundary = At(2026, 12, 28, 1, 0, 0, localZone: Moscow, displayMode: ClockDisplayMode.Utc);
+            TestAssert.Equal("01:00:00", utcAtBoundary.ClockText, "Часы UTC на границе Дорогого времени");
+            TestAssert.Equal("UTC", utcAtBoundary.ZoneLabel, "Подпись зоны UTC на границе");
+            TestAssert.Equal(TariffPeriod.ExpensiveTime, utcAtBoundary.Period, "Период на границе");
+        }
+
+        private static void UtcModeDoesNotChangePeriodOrCountdown()
+        {
+            DateTimeOffset[] moments = new DateTimeOffset[]
+            {
+                Utc(2026, 12, 26, 20, 6, 46),
+                Utc(2026, 12, 28, 0, 59, 59),
+                Utc(2026, 12, 28, 1, 0, 0),
+                Utc(2026, 12, 28, 9, 59, 59),
+                Utc(2026, 12, 28, 10, 0, 0),
+                Utc(2027, 1, 1, 3, 30, 0)
+            };
+
+            foreach (DateTimeOffset moment in moments)
+            {
+                WorkTimeState local = WorkTimeEngine.Calculate(
+                    moment,
+                    HolidayCalendar.Empty,
+                    Moscow,
+                    ClockDisplayMode.Local);
+                WorkTimeState utc = WorkTimeEngine.Calculate(
+                    moment,
+                    HolidayCalendar.Empty,
+                    Moscow,
+                    ClockDisplayMode.Utc);
+
+                string context = "Момент " + moment.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " UTC";
+                TestAssert.Equal(local.Period, utc.Period, context + ": период");
+                TestAssert.Equal(local.PeriodLabel, utc.PeriodLabel, context + ": бейдж");
+                TestAssert.Equal(local.NextSwitchUtc, utc.NextSwitchUtc, context + ": Следующее переключение");
+                TestAssert.Equal(local.CountdownSeconds, utc.CountdownSeconds, context + ": секунды отсчёта");
+                TestAssert.Equal(local.CountdownLabel, utc.CountdownLabel, context + ": подпись отсчёта");
+                TestAssert.Equal(local.CountdownText, utc.CountdownText, context + ": значение отсчёта");
+                TestAssert.Equal("местное", local.ZoneLabel, context + ": подпись местной зоны");
+                TestAssert.Equal("UTC", utc.ZoneLabel, context + ": подпись UTC");
+                TestAssert.True(local.ClockText != utc.ClockText, context + ": часы режимов различаются");
+            }
+        }
+
         private static WorkTimeState At(
             int year,
             int month,
@@ -278,9 +338,19 @@ namespace DeepSeekWorkTime.Tests
             int second,
             int millisecond = 0,
             HolidayCalendar holidays = null,
-            TimeZoneInfo localZone = null)
+            TimeZoneInfo localZone = null,
+            ClockDisplayMode? displayMode = null)
         {
             DateTimeOffset utcNow = Utc(year, month, day, hour, minute, second).AddMilliseconds(millisecond);
+            if (displayMode.HasValue)
+            {
+                return WorkTimeEngine.Calculate(
+                    utcNow,
+                    holidays ?? HolidayCalendar.Empty,
+                    localZone ?? TimeZoneInfo.Utc,
+                    displayMode.Value);
+            }
+
             return WorkTimeEngine.Calculate(
                 utcNow,
                 holidays ?? HolidayCalendar.Empty,

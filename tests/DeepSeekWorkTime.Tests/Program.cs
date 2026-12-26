@@ -9,6 +9,8 @@ namespace DeepSeekWorkTime.Tests
         {
             List<TestCase> tests = new List<TestCase>();
             WorkTimeEngineTests.Register(tests);
+            SettingsTests.Register(tests);
+            WindowPlacementTests.Register(tests);
 
             int failed = 0;
             foreach (TestCase test in tests)
