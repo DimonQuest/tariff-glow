@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using DeepSeekWorkTime.Infrastructure;
@@ -16,10 +17,13 @@ namespace DeepSeekWorkTime.UI
         private readonly System.Threading.Timer _holidayTimer;
         private readonly SettingsStore _settingsStore;
         private readonly WidgetSettings _settings;
+        private readonly ToolTip _toolTip;
         private HolidayCalendar _holidays;
         private WidgetRenderer _renderer;
         private WorkTimeState _state;
+        private Bitmap _paintSurface;
         private bool _closeHover;
+        private bool _themeHover;
         private bool _utcHover;
         private int _holidayRefreshRunning;
 
@@ -49,6 +53,10 @@ namespace DeepSeekWorkTime.UI
                 System.Threading.Timeout.Infinite,
                 System.Threading.Timeout.Infinite);
             _renderer = new WidgetRenderer(1f);
+            _toolTip = new ToolTip();
+            _toolTip.ShowAlways = true;
+            _toolTip.InitialDelay = 300;
+            _toolTip.ReshowDelay = 100;
             _timer = new Timer();
             _timer.Tick += OnTimerTick;
 
@@ -69,6 +77,19 @@ namespace DeepSeekWorkTime.UI
                 true);
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams parameters = base.CreateParams;
+                // Окно рисуется через UpdateLayeredWindow: попиксельная
+                // прозрачность позволяет фону быть на 75% непрозрачным,
+                // а тексту, часам, бейджу и элементам управления — на 100%.
+                parameters.ExStyle |= NativeMethods.WsExLayered;
+                return parameters;
+            }
+        }
+
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
@@ -79,6 +100,13 @@ namespace DeepSeekWorkTime.UI
             ScheduleNextTick();
             _timer.Start();
             _holidayTimer.Change(TimeSpan.Zero, TimeSpan.FromDays(1));
+            PaintLayeredWindow();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            PaintLayeredWindow();
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -95,7 +123,143 @@ namespace DeepSeekWorkTime.UI
                 UpdateState();
             }
 
-            _renderer.Paint(e.Graphics, ClientSize, _state, _settings.UseUtc, _closeHover, _utcHover);
+            PaintLayeredWindow();
+        }
+
+        private void PaintLayeredWindow()
+        {
+            Size size = ClientSize;
+            if (size.Width <= 0 || size.Height <= 0)
+            {
+                return;
+            }
+
+            if (_paintSurface == null || _paintSurface.Size != size)
+            {
+                if (_paintSurface != null)
+                {
+                    _paintSurface.Dispose();
+                }
+
+                _paintSurface = new Bitmap(
+                    size.Width,
+                    size.Height,
+                    PixelFormat.Format32bppPArgb);
+            }
+
+            using (Graphics graphics = Graphics.FromImage(_paintSurface))
+            {
+                _renderer.Paint(
+                    graphics,
+                    size,
+                    _state,
+                    _settings.UseUtc,
+                    _settings.Theme,
+                    _closeHover,
+                    _themeHover,
+                    _utcHover);
+            }
+
+            IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
+            IntPtr memoryDc = NativeMethods.CreateCompatibleDC(screenDc);
+            IntPtr dibHandle = IntPtr.Zero;
+            IntPtr previousBitmap = IntPtr.Zero;
+            try
+            {
+                // GDI+ Bitmap.GetHbitmap не сохраняет альфа-канал, поэтому копируем
+                // предумноженные ARGB-пиксели в 32-битную DIB-секцию сами.
+                NativeMethods.BitmapInfoHeader header = new NativeMethods.BitmapInfoHeader();
+                header.Size = Marshal.SizeOf(typeof(NativeMethods.BitmapInfoHeader));
+                header.Width = size.Width;
+                header.Height = -size.Height;
+                header.Planes = 1;
+                header.BitCount = 32;
+                header.Compression = 0;
+                header.SizeImage = size.Width * size.Height * 4;
+
+                IntPtr bits;
+                dibHandle = NativeMethods.CreateDIBSection(
+                    memoryDc,
+                    ref header,
+                    0,
+                    out bits,
+                    IntPtr.Zero,
+                    0);
+                if (dibHandle == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                BitmapData data = _paintSurface.LockBits(
+                    new Rectangle(0, 0, size.Width, size.Height),
+                    ImageLockMode.ReadOnly,
+                    PixelFormat.Format32bppPArgb);
+                try
+                {
+                    int rowBytes = size.Width * 4;
+                    for (int y = 0; y < size.Height; y++)
+                    {
+                        NativeMethods.CopyMemory(
+                            IntPtr.Add(bits, y * rowBytes),
+                            IntPtr.Add(data.Scan0, y * data.Stride),
+                            new UIntPtr((uint)rowBytes));
+                    }
+                }
+                finally
+                {
+                    _paintSurface.UnlockBits(data);
+                }
+
+                previousBitmap = NativeMethods.SelectObject(memoryDc, dibHandle);
+
+                NativeMethods.Size layeredSize = new NativeMethods.Size();
+                layeredSize.Width = size.Width;
+                layeredSize.Height = size.Height;
+
+                NativeMethods.Point destination = new NativeMethods.Point();
+                destination.X = Left;
+                destination.Y = Top;
+                NativeMethods.Point source = new NativeMethods.Point();
+
+                NativeMethods.BlendFunction blend = new NativeMethods.BlendFunction();
+                blend.BlendOp = NativeMethods.AcSrcOver;
+                blend.BlendFlags = 0;
+                blend.SourceConstantAlpha = 255;
+                blend.AlphaFormat = NativeMethods.AcSrcAlpha;
+
+                NativeMethods.UpdateLayeredWindow(
+                    Handle,
+                    screenDc,
+                    ref destination,
+                    ref layeredSize,
+                    memoryDc,
+                    ref source,
+                    0,
+                    ref blend,
+                    NativeMethods.UlwAlpha);
+            }
+            finally
+            {
+                if (previousBitmap != IntPtr.Zero)
+                {
+                    NativeMethods.SelectObject(memoryDc, previousBitmap);
+                }
+
+                if (dibHandle != IntPtr.Zero)
+                {
+                    NativeMethods.DeleteObject(dibHandle);
+                }
+
+                if (memoryDc != IntPtr.Zero)
+                {
+                    NativeMethods.DeleteDC(memoryDc);
+                }
+
+                if (screenDc != IntPtr.Zero)
+                {
+                    NativeMethods.ReleaseDC(IntPtr.Zero, screenDc);
+                }
+            }
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -116,6 +280,7 @@ namespace DeepSeekWorkTime.UI
 
             if (e.Button == MouseButtons.Left &&
                 !IsOverCloseButton(e.X, e.Y) &&
+                !IsOverThemeButton(e.X, e.Y) &&
                 !IsOverUtcCheckbox(e.X, e.Y))
             {
                 NativeMethods.ReleaseCapture();
@@ -130,7 +295,19 @@ namespace DeepSeekWorkTime.UI
         protected override void OnMouseClick(MouseEventArgs e)
         {
             base.OnMouseClick(e);
+            HandleClick(e);
+        }
 
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            // Быстрые повторные нажатия на кнопки должны обрабатываться как
+            // отдельные клики, а не теряться во втором клике двойного щелчка.
+            HandleClick(e);
+        }
+
+        private void HandleClick(MouseEventArgs e)
+        {
             if (e.Button != MouseButtons.Left)
             {
                 return;
@@ -139,6 +316,10 @@ namespace DeepSeekWorkTime.UI
             if (IsOverCloseButton(e.X, e.Y))
             {
                 Close();
+            }
+            else if (IsOverThemeButton(e.X, e.Y))
+            {
+                ToggleTheme();
             }
             else if (IsOverUtcCheckbox(e.X, e.Y))
             {
@@ -172,7 +353,7 @@ namespace DeepSeekWorkTime.UI
                     float scale = newDpi / 96f;
                     Size scaledSize = ApplyScale(scale);
                     Bounds = new Rectangle(suggested.Left, suggested.Top, scaledSize.Width, scaledSize.Height);
-                    Invalidate();
+                    PaintLayeredWindow();
                 }
             }
         }
@@ -198,6 +379,17 @@ namespace DeepSeekWorkTime.UI
                     _renderer.Dispose();
                     _renderer = null;
                 }
+
+                if (_paintSurface != null)
+                {
+                    _paintSurface.Dispose();
+                    _paintSurface = null;
+                }
+
+                if (_toolTip != null)
+                {
+                    _toolTip.Dispose();
+                }
             }
 
             base.Dispose(disposing);
@@ -207,7 +399,7 @@ namespace DeepSeekWorkTime.UI
         {
             UpdateState();
             ScheduleNextTick();
-            Invalidate();
+            PaintLayeredWindow();
         }
 
         private void OnHolidayTimerTick(object state)
@@ -231,7 +423,7 @@ namespace DeepSeekWorkTime.UI
 
                         _holidays = updated;
                         UpdateState();
-                        Invalidate();
+                        PaintLayeredWindow();
                     }));
                 }
                 catch (InvalidOperationException)
@@ -294,6 +486,11 @@ namespace DeepSeekWorkTime.UI
             return WidgetLayout.IsOverCloseButton(_renderer.Scale, x, y);
         }
 
+        private bool IsOverThemeButton(int x, int y)
+        {
+            return WidgetLayout.IsOverThemeButton(_renderer.Scale, x, y);
+        }
+
         private bool IsOverUtcCheckbox(int x, int y)
         {
             return WidgetLayout.IsOverUtcCheckbox(_renderer.Scale, x, y);
@@ -327,7 +524,31 @@ namespace DeepSeekWorkTime.UI
             _settings.UseUtc = !_settings.UseUtc;
             UpdateState();
             SaveSettings();
-            Invalidate();
+            PaintLayeredWindow();
+        }
+
+        private void ToggleTheme()
+        {
+            _settings.Theme = WidgetThemeRules.Next(_settings.Theme);
+            SaveSettings();
+            PaintLayeredWindow();
+
+            if (_themeHover)
+            {
+                _toolTip.Hide(this);
+                ShowThemeTooltip();
+            }
+        }
+
+        private void ShowThemeTooltip()
+        {
+            RectangleF bounds = WidgetLayout.ThemeButtonBounds(_renderer.Scale);
+            _toolTip.Show(
+                WidgetThemeRules.NextTooltip(_settings.Theme),
+                this,
+                (int)Math.Round(bounds.Left),
+                (int)Math.Round(bounds.Bottom + 4f * _renderer.Scale),
+                5000);
         }
 
         private void SaveSettings()
@@ -339,16 +560,31 @@ namespace DeepSeekWorkTime.UI
         private void UpdateHover(int x, int y)
         {
             bool closeHover = IsOverCloseButton(x, y);
+            bool themeHover = IsOverThemeButton(x, y);
             bool utcHover = IsOverUtcCheckbox(x, y);
-            bool changed = _closeHover != closeHover || _utcHover != utcHover;
+            bool themeHoverChanged = _themeHover != themeHover;
+            bool changed = _closeHover != closeHover || _themeHover != themeHover || _utcHover != utcHover;
 
             _closeHover = closeHover;
+            _themeHover = themeHover;
             _utcHover = utcHover;
-            Cursor = (closeHover || utcHover) ? Cursors.Hand : Cursors.Default;
+            Cursor = (closeHover || themeHover || utcHover) ? Cursors.Hand : Cursors.Default;
+
+            if (themeHoverChanged)
+            {
+                if (themeHover)
+                {
+                    ShowThemeTooltip();
+                }
+                else
+                {
+                    _toolTip.Hide(this);
+                }
+            }
 
             if (changed)
             {
-                Invalidate();
+                PaintLayeredWindow();
             }
         }
     }
