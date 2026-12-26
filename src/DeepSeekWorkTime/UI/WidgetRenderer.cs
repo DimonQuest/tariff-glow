@@ -1,0 +1,335 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using DeepSeekWorkTime.WorkTime;
+
+namespace DeepSeekWorkTime.UI
+{
+    /// <summary>
+    /// Ручная отрисовка карточки виджета в тёмной теме.
+    /// </summary>
+    internal sealed class WidgetRenderer : IDisposable
+    {
+        private static readonly Color Background = Color.FromArgb(0x12, 0x17, 0x1D);
+        private static readonly Color PrimaryText = Color.FromArgb(0xEA, 0xF0, 0xF7);
+        private static readonly Color MutedText = Color.FromArgb(0x8B, 0x99, 0xAA);
+        private static readonly Color CheapTimeColor = Color.FromArgb(0x3D, 0xE0, 0x8A);
+        private static readonly Color ExpensiveTimeColor = Color.FromArgb(0xFF, 0x6B, 0x6E);
+
+        private float _scale;
+        private Font _badgeFont;
+        private Font _clockFont;
+        private Font _smallFont;
+        private Font _countdownLabelFont;
+        private Font _countdownValueFont;
+
+        public WidgetRenderer(float scale)
+        {
+            SetScale(scale);
+        }
+
+        public float Scale
+        {
+            get { return _scale; }
+        }
+
+        public RectangleF CloseButtonBounds
+        {
+            get { return new RectangleF(296f * _scale, 10f * _scale, 30f * _scale, 30f * _scale); }
+        }
+
+        public void SetScale(float scale)
+        {
+            if (scale <= 0f)
+            {
+                throw new ArgumentOutOfRangeException("scale");
+            }
+
+            DisposeFonts();
+            _scale = scale;
+            _badgeFont = CreateFont(14.5f, FontStyle.Bold);
+            _clockFont = CreateFont(62f, FontStyle.Bold);
+            _smallFont = CreateFont(13.5f, FontStyle.Regular);
+            _countdownLabelFont = CreateFont(13.5f, FontStyle.Regular);
+            _countdownValueFont = CreateFont(18f, FontStyle.Bold);
+        }
+
+        public void Paint(Graphics graphics, Size size, WorkTimeState state, bool closeHover)
+        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+            graphics.Clear(Background);
+
+            Color accent = state.IsCheapTime ? CheapTimeColor : ExpensiveTimeColor;
+
+            DrawWindowGlow(graphics, size, accent);
+            DrawBadge(graphics, state, accent);
+            DrawClock(graphics, state, accent);
+            DrawZoneLabel(graphics, state, size);
+            DrawCountdown(graphics, state, size);
+            DrawCloseButton(graphics, closeHover);
+        }
+
+        public void Dispose()
+        {
+            DisposeFonts();
+        }
+
+        private Font CreateFont(float logicalPixels, FontStyle style)
+        {
+            return new Font("Segoe UI", logicalPixels * _scale, style, GraphicsUnit.Pixel);
+        }
+
+        private void DisposeFonts()
+        {
+            if (_badgeFont != null)
+            {
+                _badgeFont.Dispose();
+                _badgeFont = null;
+            }
+
+            if (_clockFont != null)
+            {
+                _clockFont.Dispose();
+                _clockFont = null;
+            }
+
+            if (_smallFont != null)
+            {
+                _smallFont.Dispose();
+                _smallFont = null;
+            }
+
+            if (_countdownLabelFont != null)
+            {
+                _countdownLabelFont.Dispose();
+                _countdownLabelFont = null;
+            }
+
+            if (_countdownValueFont != null)
+            {
+                _countdownValueFont.Dispose();
+                _countdownValueFont = null;
+            }
+        }
+
+        private void DrawWindowGlow(Graphics graphics, Size size, Color accent)
+        {
+            float s = _scale;
+
+            RectangleF topBand = new RectangleF(0f, 0f, size.Width, 46f * s);
+            using (LinearGradientBrush brush = new LinearGradientBrush(
+                topBand,
+                WithAlpha(accent, 44),
+                WithAlpha(accent, 0),
+                90f))
+            {
+                graphics.FillRectangle(brush, topBand);
+            }
+
+            RectangleF bottomBand = new RectangleF(0f, size.Height - 38f * s, size.Width, 38f * s);
+            using (LinearGradientBrush brush = new LinearGradientBrush(
+                bottomBand,
+                WithAlpha(accent, 0),
+                WithAlpha(accent, 38),
+                90f))
+            {
+                graphics.FillRectangle(brush, bottomBand);
+            }
+
+            RectangleF frame = new RectangleF(
+                4f * s,
+                4f * s,
+                size.Width - 8f * s,
+                size.Height - 8f * s);
+            using (GraphicsPath path = CreateRoundedRectangle(frame, 18f * s))
+            {
+                DrawGlowPen(graphics, path, accent, 10f * s, 14);
+                DrawGlowPen(graphics, path, accent, 6f * s, 24);
+                DrawGlowPen(graphics, path, accent, 2.4f * s, 38);
+                using (Pen border = new Pen(WithAlpha(accent, 105), Math.Max(1f, 1.2f * s)))
+                {
+                    border.LineJoin = LineJoin.Round;
+                    graphics.DrawPath(border, path);
+                }
+            }
+        }
+
+        private void DrawBadge(Graphics graphics, WorkTimeState state, Color accent)
+        {
+            float s = _scale;
+            float dotCenterX = 21f * s;
+            float dotCenterY = 25f * s;
+
+            DrawCircleGlow(graphics, dotCenterX, dotCenterY, 12f * s, accent, 18);
+            DrawCircleGlow(graphics, dotCenterX, dotCenterY, 8f * s, accent, 32);
+            DrawCircleGlow(graphics, dotCenterX, dotCenterY, 5.6f * s, accent, 55);
+
+            using (SolidBrush dotBrush = new SolidBrush(accent))
+            {
+                float radius = 4.5f * s;
+                graphics.FillEllipse(dotBrush, dotCenterX - radius, dotCenterY - radius, radius * 2f, radius * 2f);
+            }
+
+            RectangleF badgeRect = new RectangleF(32f * s, 8f * s, 236f * s, 34f * s);
+            using (StringFormat format = CreateFormat(StringAlignment.Near))
+            {
+                DrawGlowText(graphics, state.PeriodLabel, _badgeFont, badgeRect, format, accent, accent, 1.8f * s);
+            }
+        }
+
+        private void DrawClock(Graphics graphics, WorkTimeState state, Color accent)
+        {
+            float s = _scale;
+            RectangleF clockRect = new RectangleF(4f * s, 42f * s, 332f * s, 88f * s);
+            using (StringFormat format = CreateFormat(StringAlignment.Center))
+            {
+                DrawGlowText(graphics, state.ClockText, _clockFont, clockRect, format, PrimaryText, accent, 3.1f * s);
+            }
+        }
+
+        private void DrawZoneLabel(Graphics graphics, WorkTimeState state, Size size)
+        {
+            float s = _scale;
+            RectangleF zoneRect = new RectangleF(0f, 127f * s, size.Width, 20f * s);
+            using (StringFormat format = CreateFormat(StringAlignment.Center))
+            using (SolidBrush brush = new SolidBrush(MutedText))
+            {
+                graphics.DrawString(state.ZoneLabel, _smallFont, brush, zoneRect, format);
+            }
+        }
+
+        private void DrawCountdown(Graphics graphics, WorkTimeState state, Size size)
+        {
+            float s = _scale;
+            float top = 180f * s;
+            float height = 28f * s;
+            float gap = 5f * s;
+
+            using (StringFormat measureFormat = new StringFormat(StringFormat.GenericTypographic))
+            {
+                measureFormat.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
+                SizeF labelSize = graphics.MeasureString(state.CountdownLabel, _countdownLabelFont, 1000, measureFormat);
+                SizeF valueSize = graphics.MeasureString(state.CountdownText, _countdownValueFont, 1000, measureFormat);
+                float totalWidth = labelSize.Width + gap + valueSize.Width;
+                float startX = (size.Width - totalWidth) / 2f;
+
+                using (StringFormat drawFormat = CreateFormat(StringAlignment.Near))
+                using (SolidBrush labelBrush = new SolidBrush(MutedText))
+                using (SolidBrush valueBrush = new SolidBrush(PrimaryText))
+                {
+                    RectangleF labelRect = new RectangleF(startX, top, labelSize.Width + 2f * s, height);
+                    RectangleF valueRect = new RectangleF(startX + labelSize.Width + gap, top, valueSize.Width + 2f * s, height);
+                    graphics.DrawString(state.CountdownLabel, _countdownLabelFont, labelBrush, labelRect, drawFormat);
+                    graphics.DrawString(state.CountdownText, _countdownValueFont, valueBrush, valueRect, drawFormat);
+                }
+            }
+        }
+
+        private void DrawCloseButton(Graphics graphics, bool closeHover)
+        {
+            float s = _scale;
+            RectangleF bounds = CloseButtonBounds;
+
+            if (closeHover)
+            {
+                using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * s))
+                using (SolidBrush hoverBrush = new SolidBrush(WithAlpha(PrimaryText, 22)))
+                {
+                    graphics.FillPath(hoverBrush, path);
+                }
+            }
+
+            float centerX = bounds.X + bounds.Width / 2f;
+            float centerY = bounds.Y + bounds.Height / 2f;
+            float arm = 5f * s;
+            Color color = closeHover ? PrimaryText : WithAlpha(MutedText, 220);
+
+            using (Pen pen = new Pen(color, Math.Max(1f, 1.8f * s)))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                graphics.DrawLine(pen, centerX - arm, centerY - arm, centerX + arm, centerY + arm);
+                graphics.DrawLine(pen, centerX + arm, centerY - arm, centerX - arm, centerY + arm);
+            }
+        }
+
+        private void DrawGlowText(
+            Graphics graphics,
+            string text,
+            Font font,
+            RectangleF layout,
+            StringFormat format,
+            Color fillColor,
+            Color glowColor,
+            float glowWidth)
+        {
+            using (GraphicsPath path = new GraphicsPath())
+            {
+                path.AddString(text, font.FontFamily, (int)font.Style, font.Size, layout, format);
+
+                DrawGlowPen(graphics, path, glowColor, glowWidth * 2.2f, 16);
+                DrawGlowPen(graphics, path, glowColor, glowWidth * 1.45f, 26);
+                DrawGlowPen(graphics, path, glowColor, glowWidth * 0.8f, 48);
+
+                using (SolidBrush brush = new SolidBrush(fillColor))
+                {
+                    graphics.FillPath(brush, path);
+                }
+            }
+        }
+
+        private static void DrawCircleGlow(Graphics graphics, float centerX, float centerY, float radius, Color color, int alpha)
+        {
+            using (SolidBrush brush = new SolidBrush(WithAlpha(color, alpha)))
+            {
+                graphics.FillEllipse(brush, centerX - radius, centerY - radius, radius * 2f, radius * 2f);
+            }
+        }
+
+        private static void DrawGlowPen(Graphics graphics, GraphicsPath path, Color color, float width, int alpha)
+        {
+            using (Pen pen = new Pen(WithAlpha(color, alpha), width))
+            {
+                pen.LineJoin = LineJoin.Round;
+                graphics.DrawPath(pen, path);
+            }
+        }
+
+        private static StringFormat CreateFormat(StringAlignment alignment)
+        {
+            StringFormat format = new StringFormat();
+            format.Alignment = alignment;
+            format.LineAlignment = StringAlignment.Center;
+            format.FormatFlags = StringFormatFlags.NoWrap;
+            format.Trimming = StringTrimming.None;
+            return format;
+        }
+
+        private static GraphicsPath CreateRoundedRectangle(RectangleF bounds, float radius)
+        {
+            float diameter = Math.Min(radius * 2f, Math.Min(bounds.Width, bounds.Height));
+            GraphicsPath path = new GraphicsPath();
+
+            if (diameter <= 0f)
+            {
+                path.AddRectangle(bounds);
+                return path;
+            }
+
+            path.AddArc(bounds.X, bounds.Y, diameter, diameter, 180f, 90f);
+            path.AddArc(bounds.Right - diameter, bounds.Y, diameter, diameter, 270f, 90f);
+            path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0f, 90f);
+            path.AddArc(bounds.X, bounds.Bottom - diameter, diameter, diameter, 90f, 90f);
+            path.CloseFigure();
+            return path;
+        }
+
+        private static Color WithAlpha(Color color, int alpha)
+        {
+            return Color.FromArgb(alpha, color.R, color.G, color.B);
+        }
+    }
+}
