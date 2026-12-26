@@ -9,6 +9,10 @@ namespace DeepSeekWorkTime.Tests
         {
             List<TestCase> tests = new List<TestCase>();
             WorkTimeEngineTests.Register(tests);
+            ChinaHolidayDataTests.Register(tests);
+            HolidayJsonParserTests.Register(tests);
+            HolidayLoaderTests.Register(tests);
+            HolidayHttpTests.Register(tests);
 
             int failed = 0;
             foreach (TestCase test in tests)
