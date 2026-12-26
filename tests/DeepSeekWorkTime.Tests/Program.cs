@@ -16,6 +16,7 @@ namespace DeepSeekWorkTime.Tests
             HolidayJsonParserTests.Register(tests);
             HolidayLoaderTests.Register(tests);
             HolidayHttpTests.Register(tests);
+            AutostartTests.Register(tests);
 
             int failed = 0;
             foreach (TestCase test in tests)

@@ -1,5 +1,8 @@
 ﻿[CmdletBinding()]
-param()
+param(
+    [switch]$NoShortcut,
+    [string]$ShortcutDirectory = ''
+)
 
 $ErrorActionPreference = 'Stop'
 
@@ -75,3 +78,31 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ''
 Write-Host ('Готово: ' + $appExe)
+
+if (-not $NoShortcut) {
+    try {
+        if ([string]::IsNullOrEmpty($ShortcutDirectory)) {
+            $ShortcutDirectory = [Environment]::GetFolderPath(
+                [Environment+SpecialFolder]::DesktopDirectory)
+        }
+        if ([string]::IsNullOrEmpty($ShortcutDirectory)) {
+            throw 'Не удалось определить папку рабочего стола.'
+        }
+
+        New-Item -ItemType Directory -Force -Path $ShortcutDirectory | Out-Null
+        $shortcutPath = Join-Path $ShortcutDirectory 'DeepSeek WorkTime.lnk'
+        $shortcutShell = New-Object -ComObject WScript.Shell
+        $shortcut = $shortcutShell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = $appExe
+        $shortcut.WorkingDirectory = $distRoot
+        $shortcut.IconLocation = $appExe + ',0'
+        $shortcut.Description = 'DeepSeek WorkTime — индикатор Дешёвого и Дорогого времени'
+        $shortcut.Save()
+        [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut)
+        [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcutShell)
+        Write-Host ('Ярлык на рабочем столе: ' + $shortcutPath + ' -> ' + $appExe)
+    }
+    catch {
+        Write-Warning ('Не удалось создать ярлык на рабочем столе: ' + $_.Exception.Message)
+    }
+}
