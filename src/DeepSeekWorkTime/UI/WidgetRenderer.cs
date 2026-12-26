@@ -21,7 +21,6 @@ namespace DeepSeekWorkTime.UI
         private Font _badgeFont;
         private Font _clockFont;
         private Font _smallFont;
-        private Font _countdownLabelFont;
         private Font _countdownValueFont;
 
         public WidgetRenderer(float scale)
@@ -32,11 +31,6 @@ namespace DeepSeekWorkTime.UI
         public float Scale
         {
             get { return _scale; }
-        }
-
-        public RectangleF CloseButtonBounds
-        {
-            get { return new RectangleF(296f * _scale, 10f * _scale, 30f * _scale, 30f * _scale); }
         }
 
         public void SetScale(float scale)
@@ -51,7 +45,6 @@ namespace DeepSeekWorkTime.UI
             _badgeFont = CreateFont(14.5f, FontStyle.Bold);
             _clockFont = CreateFont(62f, FontStyle.Bold);
             _smallFont = CreateFont(13.5f, FontStyle.Regular);
-            _countdownLabelFont = CreateFont(13.5f, FontStyle.Regular);
             _countdownValueFont = CreateFont(18f, FontStyle.Bold);
         }
 
@@ -84,34 +77,18 @@ namespace DeepSeekWorkTime.UI
 
         private void DisposeFonts()
         {
-            if (_badgeFont != null)
-            {
-                _badgeFont.Dispose();
-                _badgeFont = null;
-            }
+            DisposeFont(ref _badgeFont);
+            DisposeFont(ref _clockFont);
+            DisposeFont(ref _smallFont);
+            DisposeFont(ref _countdownValueFont);
+        }
 
-            if (_clockFont != null)
+        private static void DisposeFont(ref Font font)
+        {
+            if (font != null)
             {
-                _clockFont.Dispose();
-                _clockFont = null;
-            }
-
-            if (_smallFont != null)
-            {
-                _smallFont.Dispose();
-                _smallFont = null;
-            }
-
-            if (_countdownLabelFont != null)
-            {
-                _countdownLabelFont.Dispose();
-                _countdownLabelFont = null;
-            }
-
-            if (_countdownValueFont != null)
-            {
-                _countdownValueFont.Dispose();
-                _countdownValueFont = null;
+                font.Dispose();
+                font = null;
             }
         }
 
@@ -211,7 +188,7 @@ namespace DeepSeekWorkTime.UI
             using (StringFormat measureFormat = new StringFormat(StringFormat.GenericTypographic))
             {
                 measureFormat.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
-                SizeF labelSize = graphics.MeasureString(state.CountdownLabel, _countdownLabelFont, 1000, measureFormat);
+                SizeF labelSize = graphics.MeasureString(state.CountdownLabel, _smallFont, 1000, measureFormat);
                 SizeF valueSize = graphics.MeasureString(state.CountdownText, _countdownValueFont, 1000, measureFormat);
                 float totalWidth = labelSize.Width + gap + valueSize.Width;
                 float startX = (size.Width - totalWidth) / 2f;
@@ -222,7 +199,7 @@ namespace DeepSeekWorkTime.UI
                 {
                     RectangleF labelRect = new RectangleF(startX, top, labelSize.Width + 2f * s, height);
                     RectangleF valueRect = new RectangleF(startX + labelSize.Width + gap, top, valueSize.Width + 2f * s, height);
-                    graphics.DrawString(state.CountdownLabel, _countdownLabelFont, labelBrush, labelRect, drawFormat);
+                    graphics.DrawString(state.CountdownLabel, _smallFont, labelBrush, labelRect, drawFormat);
                     graphics.DrawString(state.CountdownText, _countdownValueFont, valueBrush, valueRect, drawFormat);
                 }
             }
@@ -231,7 +208,7 @@ namespace DeepSeekWorkTime.UI
         private void DrawCloseButton(Graphics graphics, bool closeHover)
         {
             float s = _scale;
-            RectangleF bounds = CloseButtonBounds;
+            RectangleF bounds = WidgetLayout.CloseButtonBounds(s);
 
             if (closeHover)
             {

@@ -33,12 +33,13 @@ if (Test-Path -LiteralPath $appExe) {
     Remove-Item -LiteralPath $appExe -Force
 }
 
+$compilerArgs = @('/nologo', '/platform:anycpu', '/optimize+', '/codepage:65001')
 $testSources = @()
 $testSources += Get-ChildItem -LiteralPath $workTimeRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $testsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 
 Write-Host 'Компиляция тестов...'
-& $csc '/nologo' '/target:exe' '/platform:anycpu' '/optimize+' '/codepage:65001' ("/out:" + $testExe) @testSources
+& $csc @compilerArgs '/target:exe' ("/out:" + $testExe) @testSources
 if ($LASTEXITCODE -ne 0) {
     throw 'Не удалось скомпилировать тесты.'
 }
@@ -52,7 +53,7 @@ if ($LASTEXITCODE -ne 0) {
 $appSources = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -Filter '*.cs' | ForEach-Object { $_.FullName })
 
 Write-Host 'Сборка DeepSeekWorkTime.exe...'
-& $csc '/nologo' '/target:winexe' '/platform:anycpu' '/optimize+' '/codepage:65001' `
+& $csc @compilerArgs '/target:winexe' `
     ("/win32manifest:" + $manifest) `
     '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' `
     ("/out:" + $appExe) @appSources

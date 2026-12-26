@@ -8,16 +8,11 @@ namespace DeepSeekWorkTime.UI
 {
     internal sealed class WidgetForm : Form
     {
-        private const int LogicalWidth = 340;
-        private const int LogicalHeight = 230;
-        private const int LogicalEdgeMargin = 16;
-
         private readonly Timer _timer;
         private readonly HolidayCalendar _holidays;
         private WidgetRenderer _renderer;
         private WorkTimeState _state;
         private bool _closeHover;
-        private bool _initialPositionApplied;
 
         public WidgetForm()
         {
@@ -47,9 +42,7 @@ namespace DeepSeekWorkTime.UI
         {
             base.OnLoad(e);
 
-            float scale = GetWindowDpi(Handle) / 96f;
-            _renderer.SetScale(scale);
-            Size = ScaledSize(scale);
+            ApplyScale(GetWindowDpi(Handle) / 96f);
             ApplyInitialPosition();
             UpdateState();
             ScheduleNextTick();
@@ -76,7 +69,7 @@ namespace DeepSeekWorkTime.UI
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            SetCloseHover(_renderer.CloseButtonBounds.Contains(e.X, e.Y));
+            SetCloseHover(IsOverCloseButton(e.X, e.Y));
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -89,7 +82,7 @@ namespace DeepSeekWorkTime.UI
         {
             base.OnMouseDown(e);
 
-            if (e.Button == MouseButtons.Left && !_renderer.CloseButtonBounds.Contains(e.X, e.Y))
+            if (e.Button == MouseButtons.Left && !IsOverCloseButton(e.X, e.Y))
             {
                 NativeMethods.ReleaseCapture();
                 NativeMethods.SendMessage(
@@ -104,7 +97,7 @@ namespace DeepSeekWorkTime.UI
         {
             base.OnMouseClick(e);
 
-            if (e.Button == MouseButtons.Left && _renderer.CloseButtonBounds.Contains(e.X, e.Y))
+            if (e.Button == MouseButtons.Left && IsOverCloseButton(e.X, e.Y))
             {
                 Close();
             }
@@ -123,8 +116,7 @@ namespace DeepSeekWorkTime.UI
                         m.LParam,
                         typeof(NativeMethods.Rect));
                     float scale = newDpi / 96f;
-                    _renderer.SetScale(scale);
-                    Size scaledSize = ScaledSize(scale);
+                    Size scaledSize = ApplyScale(scale);
                     Bounds = new Rectangle(suggested.Left, suggested.Top, scaledSize.Width, scaledSize.Height);
                     Invalidate();
                 }
@@ -175,24 +167,24 @@ namespace DeepSeekWorkTime.UI
 
         private void ApplyInitialPosition()
         {
-            if (_initialPositionApplied)
-            {
-                return;
-            }
-
-            _initialPositionApplied = true;
             Rectangle workingArea = Screen.PrimaryScreen.WorkingArea;
-            int margin = (int)Math.Round(LogicalEdgeMargin * _renderer.Scale);
+            int margin = (int)Math.Round(WidgetLayout.EdgeMargin * _renderer.Scale);
             Location = new Point(
                 workingArea.Right - Width - margin,
                 workingArea.Bottom - Height - margin);
         }
 
-        private static Size ScaledSize(float scale)
+        private Size ApplyScale(float scale)
         {
-            return new Size(
-                (int)Math.Round(LogicalWidth * scale),
-                (int)Math.Round(LogicalHeight * scale));
+            _renderer.SetScale(scale);
+            Size size = WidgetLayout.ScaledSize(scale);
+            Size = size;
+            return size;
+        }
+
+        private bool IsOverCloseButton(int x, int y)
+        {
+            return WidgetLayout.IsOverCloseButton(_renderer.Scale, x, y);
         }
 
         private static float GetWindowDpi(IntPtr windowHandle)

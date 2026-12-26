@@ -8,12 +8,14 @@ namespace DeepSeekWorkTime.WorkTime
     /// </summary>
     public static class WorkTimeEngine
     {
-        private static readonly TimeSpan FirstExpensiveStart = TimeSpan.FromHours(1);
-        private static readonly TimeSpan FirstExpensiveEnd = TimeSpan.FromHours(4);
-        private static readonly TimeSpan SecondExpensiveStart = TimeSpan.FromHours(6);
-        private static readonly TimeSpan SecondExpensiveEnd = TimeSpan.FromHours(10);
         private const long SecondsPerDay = 24 * 60 * 60;
         private const int MaximumSearchDays = 3660;
+
+        private static readonly ExpensiveInterval[] ExpensiveIntervals = new ExpensiveInterval[]
+        {
+            new ExpensiveInterval(TimeSpan.FromHours(1), TimeSpan.FromHours(4)),
+            new ExpensiveInterval(TimeSpan.FromHours(6), TimeSpan.FromHours(10))
+        };
 
         public static WorkTimeState Calculate(
             DateTimeOffset utcNow,
@@ -52,20 +54,21 @@ namespace DeepSeekWorkTime.WorkTime
 
         private static bool IsExpensiveTime(DateTime utcDateTime, HolidayCalendar holidays)
         {
-            if (utcDateTime.DayOfWeek == DayOfWeek.Saturday ||
-                utcDateTime.DayOfWeek == DayOfWeek.Sunday)
-            {
-                return false;
-            }
-
-            if (holidays.IsHoliday(utcDateTime.Date))
+            if (!IsExpensiveWeekday(utcDateTime.Date, holidays))
             {
                 return false;
             }
 
             TimeSpan timeOfDay = utcDateTime.TimeOfDay;
-            return (timeOfDay >= FirstExpensiveStart && timeOfDay < FirstExpensiveEnd) ||
-                   (timeOfDay >= SecondExpensiveStart && timeOfDay < SecondExpensiveEnd);
+            foreach (ExpensiveInterval interval in ExpensiveIntervals)
+            {
+                if (timeOfDay >= interval.Start && timeOfDay < interval.End)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsExpensiveWeekday(DateTime utcDate, HolidayCalendar holidays)
@@ -88,10 +91,16 @@ namespace DeepSeekWorkTime.WorkTime
 
             if (period == TariffPeriod.ExpensiveTime)
             {
-                DateTime end = utcDateTime.TimeOfDay < FirstExpensiveEnd
-                    ? utcDateTime.Date.AddHours(4)
-                    : utcDateTime.Date.AddHours(10);
-                return new DateTimeOffset(end, TimeSpan.Zero);
+                TimeSpan timeOfDay = utcDateTime.TimeOfDay;
+                foreach (ExpensiveInterval interval in ExpensiveIntervals)
+                {
+                    if (timeOfDay >= interval.Start && timeOfDay < interval.End)
+                    {
+                        return new DateTimeOffset(utcDateTime.Date.Add(interval.End), TimeSpan.Zero);
+                    }
+                }
+
+                throw new InvalidOperationException("Текущий момент не попадает в интервал Дорогого времени.");
             }
 
             DateTime date = utcDateTime.Date;
@@ -99,16 +108,13 @@ namespace DeepSeekWorkTime.WorkTime
             {
                 if (IsExpensiveWeekday(date, holidays))
                 {
-                    DateTime firstStart = date.AddHours(1);
-                    if (firstStart > utcDateTime)
+                    foreach (ExpensiveInterval interval in ExpensiveIntervals)
                     {
-                        return new DateTimeOffset(firstStart, TimeSpan.Zero);
-                    }
-
-                    DateTime secondStart = date.AddHours(6);
-                    if (secondStart > utcDateTime)
-                    {
-                        return new DateTimeOffset(secondStart, TimeSpan.Zero);
+                        DateTime start = date.Add(interval.Start);
+                        if (start > utcDateTime)
+                        {
+                            return new DateTimeOffset(start, TimeSpan.Zero);
+                        }
                     }
                 }
 
@@ -130,25 +136,41 @@ namespace DeepSeekWorkTime.WorkTime
 
         private static string FormatCountdown(long totalSeconds)
         {
-            if (totalSeconds >= SecondsPerDay)
+            long days = totalSeconds / SecondsPerDay;
+            long secondsWithinDay = totalSeconds % SecondsPerDay;
+            long hours = secondsWithinDay / 3600;
+            long minutes = (secondsWithinDay % 3600) / 60;
+            long seconds = secondsWithinDay % 60;
+
+            if (days > 0)
             {
-                long days = totalSeconds / SecondsPerDay;
-                long secondsWithinDay = totalSeconds % SecondsPerDay;
                 return string.Format(
                     CultureInfo.InvariantCulture,
                     "{0} д {1:00}:{2:00}:{3:00}",
                     days,
-                    secondsWithinDay / 3600,
-                    (secondsWithinDay % 3600) / 60,
-                    secondsWithinDay % 60);
+                    hours,
+                    minutes,
+                    seconds);
             }
 
             return string.Format(
                 CultureInfo.InvariantCulture,
                 "{0:00}:{1:00}:{2:00}",
-                totalSeconds / 3600,
-                (totalSeconds % 3600) / 60,
-                totalSeconds % 60);
+                hours,
+                minutes,
+                seconds);
+        }
+
+        private sealed class ExpensiveInterval
+        {
+            public TimeSpan Start { get; private set; }
+            public TimeSpan End { get; private set; }
+
+            public ExpensiveInterval(TimeSpan start, TimeSpan end)
+            {
+                Start = start;
+                End = end;
+            }
         }
     }
 }
