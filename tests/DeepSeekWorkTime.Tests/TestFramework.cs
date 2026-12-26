@@ -36,6 +36,34 @@ namespace DeepSeekWorkTime.Tests
             }
         }
 
+        public static void Throws<TException>(Action action, string context) where TException : Exception
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException("action");
+            }
+
+            try
+            {
+                action();
+            }
+            catch (TException)
+            {
+                return;
+            }
+            catch (Exception exception)
+            {
+                throw new Exception(
+                    context + Environment.NewLine +
+                    "Ожидалось исключение " + typeof(TException).Name + ", получено " +
+                    exception.GetType().Name + ": " + exception.Message);
+            }
+
+            throw new Exception(
+                context + Environment.NewLine +
+                "Ожидалось исключение " + typeof(TException).Name + ", но его не было.");
+        }
+
         private static string Format(object value)
         {
             if (value == null)
