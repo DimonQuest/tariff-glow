@@ -11,6 +11,7 @@ namespace DeepSeekWorkTime.Infrastructure
     internal static class AppLog
     {
         private static readonly object Gate = new object();
+        private static readonly AppPaths Paths = new AppPaths();
 
         public static void Write(string message)
         {
@@ -23,11 +24,11 @@ namespace DeepSeekWorkTime.Infrastructure
             {
                 lock (Gate)
                 {
-                    Directory.CreateDirectory(AppPaths.DataDirectory);
+                    Directory.CreateDirectory(Paths.DataDirectory);
                     string line = DateTimeOffset.Now.ToString(
                         "yyyy-MM-dd HH:mm:ss zzz",
                         CultureInfo.InvariantCulture) + " " + message + Environment.NewLine;
-                    File.AppendAllText(AppPaths.LogFilePath, line, new UTF8Encoding(false));
+                    File.AppendAllText(Paths.LogFilePath, line, new UTF8Encoding(false));
                 }
             }
             catch (Exception)

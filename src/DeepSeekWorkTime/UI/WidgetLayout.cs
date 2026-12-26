@@ -16,6 +16,14 @@ namespace DeepSeekWorkTime.UI
         private const float CloseButtonTop = 10f;
         private const float CloseButtonSize = 30f;
 
+        private const float UtcCheckboxLeft = 144f;
+        private const float UtcCheckboxTop = 152f;
+        private const float UtcCheckboxSize = 16f;
+        private const float UtcLabelGap = 8f;
+        private const float UtcLabelWidth = 36f;
+        private const float UtcHitPaddingX = 8f;
+        private const float UtcHitPaddingY = 6f;
+
         public static Size ScaledSize(float scale)
         {
             return new Size(
@@ -35,6 +43,38 @@ namespace DeepSeekWorkTime.UI
         public static bool IsOverCloseButton(float scale, int x, int y)
         {
             return CloseButtonBounds(scale).Contains(x, y);
+        }
+
+        public static RectangleF UtcCheckboxBox(float scale)
+        {
+            return new RectangleF(
+                UtcCheckboxLeft * scale,
+                UtcCheckboxTop * scale,
+                UtcCheckboxSize * scale,
+                UtcCheckboxSize * scale);
+        }
+
+        public static RectangleF UtcLabelBounds(float scale)
+        {
+            return new RectangleF(
+                (UtcCheckboxLeft + UtcCheckboxSize + UtcLabelGap) * scale,
+                (UtcCheckboxTop - 4f) * scale,
+                UtcLabelWidth * scale,
+                (UtcCheckboxSize + 8f) * scale);
+        }
+
+        public static RectangleF UtcCheckboxHitBounds(float scale)
+        {
+            return new RectangleF(
+                (UtcCheckboxLeft - UtcHitPaddingX) * scale,
+                (UtcCheckboxTop - UtcHitPaddingY) * scale,
+                (UtcCheckboxSize + UtcLabelGap + UtcLabelWidth + UtcHitPaddingX * 2f) * scale,
+                (UtcCheckboxSize + UtcHitPaddingY * 2f) * scale);
+        }
+
+        public static bool IsOverUtcCheckbox(float scale, int x, int y)
+        {
+            return UtcCheckboxHitBounds(scale).Contains(x, y);
         }
     }
 }

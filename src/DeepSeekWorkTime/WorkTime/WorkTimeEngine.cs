@@ -22,6 +22,15 @@ namespace DeepSeekWorkTime.WorkTime
             HolidayCalendar holidays,
             TimeZoneInfo localTimeZone)
         {
+            return Calculate(utcNow, holidays, localTimeZone, ClockDisplayMode.Local);
+        }
+
+        public static WorkTimeState Calculate(
+            DateTimeOffset utcNow,
+            HolidayCalendar holidays,
+            TimeZoneInfo localTimeZone,
+            ClockDisplayMode displayMode)
+        {
             if (holidays == null)
             {
                 throw new ArgumentNullException("holidays");
@@ -32,6 +41,11 @@ namespace DeepSeekWorkTime.WorkTime
                 throw new ArgumentNullException("localTimeZone");
             }
 
+            if (displayMode != ClockDisplayMode.Local && displayMode != ClockDisplayMode.Utc)
+            {
+                throw new ArgumentOutOfRangeException("displayMode");
+            }
+
             DateTimeOffset utc = utcNow.ToUniversalTime();
             DateTime utcDateTime = utc.UtcDateTime;
             TariffPeriod period = IsExpensiveTime(utcDateTime, holidays)
@@ -40,13 +54,16 @@ namespace DeepSeekWorkTime.WorkTime
             DateTimeOffset nextSwitchUtc = FindNextSwitch(utc, period, holidays);
             long countdownSeconds = CountWholeSecondsCeiling(nextSwitchUtc - utc);
             bool isCheapTime = period == TariffPeriod.CheapTime;
+            DateTimeOffset displayed = displayMode == ClockDisplayMode.Utc
+                ? utc
+                : TimeZoneInfo.ConvertTime(utc, localTimeZone);
 
             return new WorkTimeState(
                 period,
                 nextSwitchUtc,
                 countdownSeconds,
-                TimeZoneInfo.ConvertTime(utc, localTimeZone).ToString("HH:mm:ss", CultureInfo.InvariantCulture),
-                "местное",
+                displayed.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                displayMode == ClockDisplayMode.Utc ? "UTC" : "местное",
                 isCheapTime ? "ДЕШЁВОЕ ВРЕМЯ" : "ДОРОГОЕ ВРЕМЯ",
                 isCheapTime ? "До дорогого времени:" : "До дешёвого времени:",
                 FormatCountdown(countdownSeconds));

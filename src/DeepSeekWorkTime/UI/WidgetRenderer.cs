@@ -48,7 +48,13 @@ namespace DeepSeekWorkTime.UI
             _countdownValueFont = CreateFont(18f, FontStyle.Bold);
         }
 
-        public void Paint(Graphics graphics, Size size, WorkTimeState state, bool closeHover)
+        public void Paint(
+            Graphics graphics,
+            Size size,
+            WorkTimeState state,
+            bool useUtc,
+            bool closeHover,
+            bool utcHover)
         {
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -61,6 +67,7 @@ namespace DeepSeekWorkTime.UI
             DrawBadge(graphics, state, accent);
             DrawClock(graphics, state, accent);
             DrawZoneLabel(graphics, state, size);
+            DrawUtcCheckbox(graphics, useUtc, utcHover);
             DrawCountdown(graphics, state, size);
             DrawCloseButton(graphics, closeHover);
         }
@@ -175,6 +182,62 @@ namespace DeepSeekWorkTime.UI
             using (SolidBrush brush = new SolidBrush(MutedText))
             {
                 graphics.DrawString(state.ZoneLabel, _smallFont, brush, zoneRect, format);
+            }
+        }
+
+        private void DrawUtcCheckbox(Graphics graphics, bool useUtc, bool hover)
+        {
+            float s = _scale;
+            RectangleF hitBounds = WidgetLayout.UtcCheckboxHitBounds(s);
+
+            if (hover)
+            {
+                using (GraphicsPath path = CreateRoundedRectangle(hitBounds, 7f * s))
+                using (SolidBrush hoverBrush = new SolidBrush(WithAlpha(PrimaryText, 20)))
+                {
+                    graphics.FillPath(hoverBrush, path);
+                }
+            }
+
+            RectangleF box = WidgetLayout.UtcCheckboxBox(s);
+            using (GraphicsPath boxPath = CreateRoundedRectangle(box, 3.5f * s))
+            {
+                using (SolidBrush fill = new SolidBrush(useUtc ? WithAlpha(PrimaryText, 36) : WithAlpha(PrimaryText, 0)))
+                {
+                    graphics.FillPath(fill, boxPath);
+                }
+
+                Color borderColor = hover ? PrimaryText : WithAlpha(PrimaryText, 190);
+                using (Pen border = new Pen(borderColor, Math.Max(1f, 1.4f * s)))
+                {
+                    border.LineJoin = LineJoin.Round;
+                    graphics.DrawPath(border, boxPath);
+                }
+            }
+
+            if (useUtc)
+            {
+                using (Pen check = new Pen(PrimaryText, Math.Max(1.5f, 2f * s)))
+                {
+                    check.StartCap = LineCap.Round;
+                    check.EndCap = LineCap.Round;
+                    check.LineJoin = LineJoin.Round;
+                    graphics.DrawLines(
+                        check,
+                        new PointF[]
+                        {
+                            new PointF(box.Left + box.Width * 0.22f, box.Top + box.Height * 0.52f),
+                            new PointF(box.Left + box.Width * 0.43f, box.Top + box.Height * 0.72f),
+                            new PointF(box.Left + box.Width * 0.78f, box.Top + box.Height * 0.28f)
+                        });
+                }
+            }
+
+            RectangleF labelRect = WidgetLayout.UtcLabelBounds(s);
+            using (StringFormat format = CreateFormat(StringAlignment.Near))
+            using (SolidBrush brush = new SolidBrush(PrimaryText))
+            {
+                graphics.DrawString("UTC", _smallFont, brush, labelRect, format);
             }
         }
 
