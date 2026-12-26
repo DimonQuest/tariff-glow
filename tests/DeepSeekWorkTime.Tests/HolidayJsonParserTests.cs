@@ -22,38 +22,45 @@ namespace DeepSeekWorkTime.Tests
             {
                 string json = TestFiles.ReadFixture(year + ".json");
                 HolidayCalendar parsed = HolidayJsonParser.Parse(json, year);
-                HolidayCalendar embedded = ChinaHolidayData.GetCalendar();
+                HolidayCalendar embedded = ChinaHolidayData.GetYear(year);
 
                 DateTime day = new DateTime(year, 1, 1);
                 DateTime end = new DateTime(year + 1, 1, 1);
                 int parsedCount = 0;
+                int embeddedCount = 0;
                 while (day < end)
                 {
                     bool parsedHoliday = parsed.IsHoliday(day);
+                    bool embeddedHoliday = embedded.IsHoliday(day);
                     TestAssert.Equal(
-                        embedded.IsHoliday(day),
+                        embeddedHoliday,
                         parsedHoliday,
-                        "Праздник " + day.ToString("yyyy-MM-dd") + " в фикстуре и встроенном списке");
+                        "Государственный праздник Китая " + day.ToString("yyyy-MM-dd") + " в фикстуре и встроенном списке");
                     if (parsedHoliday)
                     {
                         parsedCount++;
+                    }
+
+                    if (embeddedHoliday)
+                    {
+                        embeddedCount++;
                     }
 
                     day = day.AddDays(1);
                 }
 
                 TestAssert.Equal(
-                    ChinaHolidayData.GetOffDays(year).Length,
+                    embeddedCount,
                     parsedCount,
                     "Количество нерабочих дней " + year + " года");
             }
 
             HolidayCalendar calendar2026 = HolidayJsonParser.Parse(TestFiles.ReadFixture("2026.json"), 2026);
-            TestAssert.True(calendar2026.IsHoliday(new DateTime(2026, 2, 17)), "Праздничный будний день 17.02.2026");
+            TestAssert.True(calendar2026.IsHoliday(new DateTime(2026, 2, 17)), "Государственный праздник Китая в будний день 17.02.2026");
             TestAssert.True(!calendar2026.IsHoliday(new DateTime(2026, 1, 4)), "Перенесённый рабочий день 04.01.2026 игнорируется");
 
             HolidayCalendar calendar2027 = HolidayJsonParser.Parse(TestFiles.ReadFixture("2027.json"), 2027);
-            TestAssert.True(calendar2027.IsHoliday(new DateTime(2027, 2, 8)), "Праздничный будний день 08.02.2027");
+            TestAssert.True(calendar2027.IsHoliday(new DateTime(2027, 2, 8)), "Государственный праздник Китая в будний день 08.02.2027");
             TestAssert.True(!calendar2027.IsHoliday(new DateTime(2027, 2, 14)), "Перенесённый рабочий день 14.02.2027 игнорируется");
         }
 

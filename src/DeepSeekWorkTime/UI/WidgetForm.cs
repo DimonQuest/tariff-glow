@@ -14,7 +14,7 @@ namespace DeepSeekWorkTime.UI
     {
         private readonly Timer _timer;
         private readonly HolidayLoader _holidayLoader;
-        private readonly System.Threading.Timer _holidayTimer;
+        private readonly HolidayRefreshScheduler _holidayScheduler;
         private readonly SettingsStore _settingsStore;
         private readonly WidgetSettings _settings;
         private readonly AutostartService _autostart;
@@ -24,11 +24,7 @@ namespace DeepSeekWorkTime.UI
         private WorkTimeState _state;
         private Bitmap _paintSurface;
         private bool _autostartEnabled;
-        private bool _closeHover;
-        private bool _themeHover;
-        private bool _utcHover;
-        private bool _autostartHover;
-        private int _holidayRefreshRunning;
+        private WidgetControl _hoveredControl;
 
         public WidgetForm()
             : this(new AppPaths())
@@ -49,16 +45,15 @@ namespace DeepSeekWorkTime.UI
                 Application.ExecutablePath,
                 AppLog.Write);
             _holidayLoader = new HolidayLoader(
-                paths.DataDirectory,
+                paths,
                 delegate { return DateTimeOffset.UtcNow; },
                 HolidayHttp.Get,
                 AppLog.Write);
             _holidays = _holidayLoader.LoadLocal();
-            _holidayTimer = new System.Threading.Timer(
-                OnHolidayTimerTick,
-                null,
-                System.Threading.Timeout.Infinite,
-                System.Threading.Timeout.Infinite);
+            _holidayScheduler = new HolidayRefreshScheduler(
+                _holidayLoader,
+                OnHolidaysRefreshed,
+                AppLog.Write);
             _renderer = new WidgetRenderer(1f);
             _toolTip = new ToolTip();
             _toolTip.ShowAlways = true;
@@ -102,13 +97,15 @@ namespace DeepSeekWorkTime.UI
         {
             base.OnLoad(e);
 
+            // Состояние нужно до любых изменений размера/позиции: WM_DPICHANGED
+            // может прийти в процессе переноса окна и вызвать отрисовку.
+            UpdateState();
             ApplyScale(GetWindowDpi(Handle) / 96f);
             ApplyInitialPosition();
             _autostartEnabled = _autostart.SynchronizeOnStartup();
-            UpdateState();
             ScheduleNextTick();
             _timer.Start();
-            _holidayTimer.Change(TimeSpan.Zero, TimeSpan.FromDays(1));
+            _holidayScheduler.Start();
             PaintLayeredWindow();
         }
 
@@ -137,6 +134,11 @@ namespace DeepSeekWorkTime.UI
 
         private void PaintLayeredWindow()
         {
+            if (_state == null)
+            {
+                UpdateState();
+            }
+
             Size size = ClientSize;
             if (size.Width <= 0 || size.Height <= 0)
             {
@@ -161,14 +163,12 @@ namespace DeepSeekWorkTime.UI
                 _renderer.Paint(
                     graphics,
                     size,
-                    _state,
-                    _settings.UseUtc,
-                    _settings.Theme,
-                    _closeHover,
-                    _themeHover,
-                    _utcHover,
-                    _autostartEnabled,
-                    _autostartHover);
+                    new WidgetViewState(
+                        _state,
+                        _settings.UseUtc,
+                        _settings.Theme,
+                        _autostartEnabled,
+                        _hoveredControl));
             }
 
             IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
@@ -322,21 +322,20 @@ namespace DeepSeekWorkTime.UI
                 return;
             }
 
-            if (IsOverCloseButton(e.X, e.Y))
+            switch (WidgetLayout.HitTest(_renderer.Scale, e.X, e.Y))
             {
-                Close();
-            }
-            else if (IsOverThemeButton(e.X, e.Y))
-            {
-                ToggleTheme();
-            }
-            else if (IsOverUtcCheckbox(e.X, e.Y))
-            {
-                ToggleUtc();
-            }
-            else if (IsOverAutostartCheckbox(e.X, e.Y))
-            {
-                ToggleAutostart();
+                case WidgetControl.Close:
+                    Close();
+                    break;
+                case WidgetControl.Theme:
+                    ToggleTheme();
+                    break;
+                case WidgetControl.Utc:
+                    ToggleUtc();
+                    break;
+                case WidgetControl.Autostart:
+                    ToggleAutostart();
+                    break;
             }
         }
 
@@ -382,9 +381,9 @@ namespace DeepSeekWorkTime.UI
                     _timer.Dispose();
                 }
 
-                if (_holidayTimer != null)
+                if (_holidayScheduler != null)
                 {
-                    _holidayTimer.Dispose();
+                    _holidayScheduler.Dispose();
                 }
 
                 if (_renderer != null)
@@ -415,41 +414,24 @@ namespace DeepSeekWorkTime.UI
             PaintLayeredWindow();
         }
 
-        private void OnHolidayTimerTick(object state)
+        private void OnHolidaysRefreshed(HolidayCalendar updated)
         {
-            if (System.Threading.Interlocked.CompareExchange(ref _holidayRefreshRunning, 1, 0) != 0)
-            {
-                return;
-            }
-
             try
             {
-                HolidayCalendar updated = _holidayLoader.Refresh();
-                try
+                BeginInvoke(new Action(delegate
                 {
-                    BeginInvoke(new Action(delegate
+                    if (IsDisposed)
                     {
-                        if (IsDisposed)
-                        {
-                            return;
-                        }
+                        return;
+                    }
 
-                        _holidays = updated;
-                        UpdateState();
-                        PaintLayeredWindow();
-                    }));
-                }
-                catch (InvalidOperationException)
-                {
-                }
+                    _holidays = updated;
+                    UpdateState();
+                    PaintLayeredWindow();
+                }));
             }
-            catch (Exception exception)
+            catch (InvalidOperationException)
             {
-                AppLog.Error("Не удалось обновить Государственные праздники Китая", exception);
-            }
-            finally
-            {
-                System.Threading.Interlocked.Exchange(ref _holidayRefreshRunning, 0);
             }
         }
 
@@ -471,19 +453,22 @@ namespace DeepSeekWorkTime.UI
         private void ApplyInitialPosition()
         {
             Rectangle primaryArea = Screen.PrimaryScreen.WorkingArea;
-            List<Rectangle> workingAreas = new List<Rectangle>();
+            float primaryScale = _renderer.Scale;
+            List<ScreenWorkingArea> workingAreas = new List<ScreenWorkingArea>();
             foreach (Screen screen in Screen.AllScreens)
             {
-                workingAreas.Add(screen.WorkingArea);
+                workingAreas.Add(new ScreenWorkingArea(
+                    screen.WorkingArea,
+                    GetScreenScale(screen.WorkingArea, primaryScale)));
             }
 
-            int margin = (int)Math.Round(WidgetLayout.EdgeMargin * _renderer.Scale);
-            Location = WindowPlacement.Resolve(
+            Location = WindowPlacement.ResolveForScreens(
                 _settings.GetSavedPosition(),
-                Size,
                 primaryArea,
+                primaryScale,
                 workingAreas,
-                margin);
+                WidgetLayout.EdgeMargin,
+                WidgetLayout.ScaledSize);
         }
 
         private Size ApplyScale(float scale)
@@ -494,24 +479,40 @@ namespace DeepSeekWorkTime.UI
             return size;
         }
 
-        private bool IsOverCloseButton(int x, int y)
+        private static float GetScreenScale(Rectangle bounds, float fallbackScale)
         {
-            return WidgetLayout.IsOverCloseButton(_renderer.Scale, x, y);
-        }
+            try
+            {
+                NativeMethods.Rect rect = new NativeMethods.Rect();
+                rect.Left = bounds.Left;
+                rect.Top = bounds.Top;
+                rect.Right = bounds.Right;
+                rect.Bottom = bounds.Bottom;
+                IntPtr monitor = NativeMethods.MonitorFromRect(
+                    ref rect,
+                    NativeMethods.MonitorDefaultToNearest);
+                if (monitor != IntPtr.Zero)
+                {
+                    uint dpiX;
+                    uint dpiY;
+                    if (NativeMethods.GetDpiForMonitor(
+                        monitor,
+                        NativeMethods.MdtEffectiveDpi,
+                        out dpiX,
+                        out dpiY) == 0 && dpiX >= 48)
+                    {
+                        return dpiX / 96f;
+                    }
+                }
+            }
+            catch (EntryPointNotFoundException)
+            {
+            }
+            catch (DllNotFoundException)
+            {
+            }
 
-        private bool IsOverThemeButton(int x, int y)
-        {
-            return WidgetLayout.IsOverThemeButton(_renderer.Scale, x, y);
-        }
-
-        private bool IsOverUtcCheckbox(int x, int y)
-        {
-            return WidgetLayout.IsOverUtcCheckbox(_renderer.Scale, x, y);
-        }
-
-        private bool IsOverAutostartCheckbox(int x, int y)
-        {
-            return WidgetLayout.IsOverAutostartCheckbox(_renderer.Scale, x, y);
+            return fallbackScale;
         }
 
         private static float GetWindowDpi(IntPtr windowHandle)
@@ -567,7 +568,7 @@ namespace DeepSeekWorkTime.UI
             SaveSettings();
             PaintLayeredWindow();
 
-            if (_themeHover)
+            if (_hoveredControl == WidgetControl.Theme)
             {
                 _toolTip.Hide(this);
                 ShowThemeTooltip();
@@ -587,32 +588,26 @@ namespace DeepSeekWorkTime.UI
 
         private void SaveSettings()
         {
-            _settings.SetSavedPosition(Location);
+            _settings.SetSavedPosition(WindowPlacement.PositionToSave(
+                WindowState == FormWindowState.Normal,
+                Location,
+                RestoreBounds));
             _settingsStore.TrySave(_settings);
         }
 
         private void UpdateHover(int x, int y)
         {
-            bool closeHover = IsOverCloseButton(x, y);
-            bool themeHover = IsOverThemeButton(x, y);
-            bool utcHover = IsOverUtcCheckbox(x, y);
-            bool autostartHover = IsOverAutostartCheckbox(x, y);
-            bool themeHoverChanged = _themeHover != themeHover;
-            bool changed =
-                _closeHover != closeHover ||
-                _themeHover != themeHover ||
-                _utcHover != utcHover ||
-                _autostartHover != autostartHover;
+            WidgetControl hovered = WidgetLayout.HitTest(_renderer.Scale, x, y);
+            bool themeHoverChanged =
+                (_hoveredControl == WidgetControl.Theme) != (hovered == WidgetControl.Theme);
+            bool changed = _hoveredControl != hovered;
 
-            _closeHover = closeHover;
-            _themeHover = themeHover;
-            _utcHover = utcHover;
-            _autostartHover = autostartHover;
-            Cursor = (closeHover || themeHover || utcHover || autostartHover) ? Cursors.Hand : Cursors.Default;
+            _hoveredControl = hovered;
+            Cursor = hovered != WidgetControl.None ? Cursors.Hand : Cursors.Default;
 
             if (themeHoverChanged)
             {
-                if (themeHover)
+                if (hovered == WidgetControl.Theme)
                 {
                     ShowThemeTooltip();
                 }

@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using DeepSeekWorkTime.Settings;
 using DeepSeekWorkTime.UI;
+using DeepSeekWorkTime.WorkTime;
 
 namespace DeepSeekWorkTime.Tests
 {
@@ -39,13 +40,16 @@ namespace DeepSeekWorkTime.Tests
             tests.Add(new TestCase(
                 "Кнопка темы находится в правом верхнем углу рядом с крестиком и не пересекает его",
                 ThemeButtonIsInTopRightNextToCloseButton));
+            tests.Add(new TestCase(
+                "Переключение темы не меняет период, подпись зоны, отсчёт и Следующее переключение",
+                ThemeSwitchingDoesNotChangeTimeState));
         }
 
         private static void DarkThemeIsDefault()
         {
             using (TempDirectory temp = TestFiles.CreateTempDirectory())
             {
-                SettingsStore store = new SettingsStore(SettingsFile(temp.Path));
+                SettingsStore store = new SettingsStore(TestFiles.SettingsFile(temp.Path));
                 WidgetSettings settings = store.Load();
 
                 TestAssert.Equal(WidgetTheme.Dark, settings.Theme, "Тема по умолчанию для отсутствующего файла");
@@ -55,18 +59,15 @@ namespace DeepSeekWorkTime.Tests
 
         private static void ThemeRoundTrip()
         {
-            WidgetTheme[] themes = new WidgetTheme[]
-            {
-                WidgetTheme.Dark,
-                WidgetTheme.Light,
-                WidgetTheme.Transparent
-            };
+            WidgetTheme[] themes = TestFiles.CreateThemes();
+            string[] storageValues = new string[] { "dark", "light", "transparent" };
 
-            foreach (WidgetTheme theme in themes)
+            for (int index = 0; index < themes.Length; index++)
             {
+                WidgetTheme theme = themes[index];
                 using (TempDirectory temp = TestFiles.CreateTempDirectory())
                 {
-                    string path = SettingsFile(temp.Path);
+                    string path = TestFiles.SettingsFile(temp.Path);
                     SettingsStore store = new SettingsStore(path);
                     WidgetSettings settings = new WidgetSettings();
                     settings.Theme = theme;
@@ -77,8 +78,8 @@ namespace DeepSeekWorkTime.Tests
 
                     string json = File.ReadAllText(path, Encoding.UTF8);
                     TestAssert.True(
-                        json.Contains("\"theme\":\"" + ThemeStorageValue(theme) + "\""),
-                        "settings.json содержит тему " + theme + ": " + json);
+                        json.Contains("\"theme\":\"" + storageValues[index] + "\""),
+                        "settings.json содержит тему " + storageValues[index] + ": " + json);
 
                     WidgetSettings loaded = new SettingsStore(path).Load();
                     TestAssert.Equal(theme, loaded.Theme, "Тема после повторного запуска: " + theme);
@@ -92,7 +93,7 @@ namespace DeepSeekWorkTime.Tests
         {
             using (TempDirectory temp = TestFiles.CreateTempDirectory())
             {
-                string path = SettingsFile(temp.Path);
+                string path = TestFiles.SettingsFile(temp.Path);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllText(
                     path,
@@ -120,7 +121,7 @@ namespace DeepSeekWorkTime.Tests
             {
                 using (TempDirectory temp = TestFiles.CreateTempDirectory())
                 {
-                    string path = SettingsFile(temp.Path);
+                    string path = TestFiles.SettingsFile(temp.Path);
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     File.WriteAllText(path, payload, Encoding.UTF8);
 
@@ -202,37 +203,51 @@ namespace DeepSeekWorkTime.Tests
             TestAssert.True(theme.Right <= close.Left, "Кнопка темы не пересекает крестик");
             TestAssert.True(close.Left - theme.Right <= 16f, "Кнопка темы рядом с крестиком");
 
-            TestAssert.True(
-                WidgetLayout.IsOverThemeButton(1f, (int)theme.Left + 5, (int)theme.Top + 5),
+            TestAssert.Equal(
+                WidgetControl.Theme,
+                WidgetLayout.HitTest(1f, (int)theme.Left + 5, (int)theme.Top + 5),
                 "Точка внутри кнопки темы попадает в неё");
             TestAssert.True(
-                !WidgetLayout.IsOverThemeButton(1f, (int)close.Left + 5, (int)close.Top + 5),
+                WidgetLayout.HitTest(1f, (int)close.Left + 5, (int)close.Top + 5) != WidgetControl.Theme,
                 "Точка внутри крестика не считается кнопкой темы");
 
             RectangleF scaled = WidgetLayout.ThemeButtonBounds(1.5f);
-            TestAssert.True(
-                WidgetLayout.IsOverThemeButton(1.5f, (int)scaled.Left + 5, (int)scaled.Top + 5),
+            TestAssert.Equal(
+                WidgetControl.Theme,
+                WidgetLayout.HitTest(1.5f, (int)scaled.Left + 5, (int)scaled.Top + 5),
                 "Хит-область кнопки темы масштабируется вместе с окном");
         }
 
-        private static string ThemeStorageValue(WidgetTheme theme)
+        private static void ThemeSwitchingDoesNotChangeTimeState()
         {
-            switch (theme)
+            WidgetSettings settings = new WidgetSettings();
+            HolidayCalendar holidays = new HolidayCalendar(new DateTime[]
             {
-                case WidgetTheme.Dark:
-                    return "dark";
-                case WidgetTheme.Light:
-                    return "light";
-                case WidgetTheme.Transparent:
-                    return "transparent";
-                default:
-                    throw new ArgumentOutOfRangeException("theme");
-            }
-        }
+                new DateTime(2026, 12, 29)
+            });
+            DateTimeOffset moment = new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+            TimeZoneInfo localZone = TimeZoneInfo.CreateCustomTimeZone(
+                "ThemeTestZone",
+                TimeSpan.FromHours(3),
+                "Тестовая зона",
+                "Тестовая зона");
 
-        private static string SettingsFile(string root)
-        {
-            return Path.Combine(root, "DeepSeek WorkTime", "settings.json");
+            foreach (ClockDisplayMode mode in new ClockDisplayMode[] { ClockDisplayMode.Local, ClockDisplayMode.Utc })
+            {
+                settings.Theme = WidgetTheme.Dark;
+                WorkTimeState before = WorkTimeEngine.Calculate(moment, holidays, localZone, mode);
+
+                for (int step = 0; step < 3; step++)
+                {
+                    settings.Theme = WidgetThemeRules.Next(settings.Theme);
+                    WorkTimeState after = WorkTimeEngine.Calculate(moment, holidays, localZone, mode);
+
+                    TestAssert.Equal(before.Period, after.Period, "Тема не меняет период: " + settings.Theme);
+                    TestAssert.Equal(before.ZoneLabel, after.ZoneLabel, "Тема не меняет подпись зоны: " + settings.Theme);
+                    TestAssert.Equal(before.CountdownText, after.CountdownText, "Тема не меняет отсчёт: " + settings.Theme);
+                    TestAssert.Equal(before.NextSwitchUtc, after.NextSwitchUtc, "Тема не меняет Следующее переключение: " + settings.Theme);
+                }
+            }
         }
     }
 }

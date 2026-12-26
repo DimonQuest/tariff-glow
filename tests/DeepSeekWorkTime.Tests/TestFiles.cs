@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using DeepSeekWorkTime.Infrastructure;
+using DeepSeekWorkTime.UI;
 
 namespace DeepSeekWorkTime.Tests
 {
@@ -8,6 +10,31 @@ namespace DeepSeekWorkTime.Tests
         public static string ReadFixture(string name)
         {
             return File.ReadAllText(FindFixturePath(name));
+        }
+
+        public static AppPaths CreatePaths(string root)
+        {
+            return new AppPaths(root);
+        }
+
+        public static string SettingsFile(string root)
+        {
+            return CreatePaths(root).SettingsFilePath;
+        }
+
+        public static string HolidayCacheFile(string root, int year)
+        {
+            return CreatePaths(root).HolidayCacheFilePath(year);
+        }
+
+        public static WidgetTheme[] CreateThemes()
+        {
+            return new WidgetTheme[]
+            {
+                WidgetTheme.Dark,
+                WidgetTheme.Light,
+                WidgetTheme.Transparent
+            };
         }
 
         public static TempDirectory CreateTempDirectory()

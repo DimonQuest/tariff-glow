@@ -63,7 +63,7 @@ namespace DeepSeekWorkTime.Infrastructure
             }
             catch (Exception exception)
             {
-                SafeLog("Не удалось прочитать состояние автозапуска: " + exception.Message);
+                SafeLog.Write(_log, "Не удалось прочитать состояние автозапуска: " + exception.Message);
                 return false;
             }
 
@@ -72,14 +72,9 @@ namespace DeepSeekWorkTime.Infrastructure
                 return false;
             }
 
-            try
-            {
-                _registry.SetValue(ValueName, QuoteExecutablePath(_executablePath));
-            }
-            catch (Exception exception)
-            {
-                SafeLog("Не удалось обновить путь автозапуска: " + exception.Message);
-            }
+            TryRegistryAction(
+                delegate { _registry.SetValue(ValueName, QuoteExecutablePath(_executablePath)); },
+                "Не удалось обновить путь автозапуска: ");
 
             return true;
         }
@@ -92,28 +87,15 @@ namespace DeepSeekWorkTime.Infrastructure
         {
             if (enabled)
             {
-                try
-                {
-                    _registry.SetValue(ValueName, QuoteExecutablePath(_executablePath));
-                    return true;
-                }
-                catch (Exception exception)
-                {
-                    SafeLog("Не удалось включить автозапуск: " + exception.Message);
-                    return false;
-                }
+                return TryRegistryAction(
+                    delegate { _registry.SetValue(ValueName, QuoteExecutablePath(_executablePath)); },
+                    "Не удалось включить автозапуск: ");
             }
 
-            try
-            {
-                _registry.DeleteValue(ValueName);
-                return false;
-            }
-            catch (Exception exception)
-            {
-                SafeLog("Не удалось выключить автозапуск: " + exception.Message);
-                return true;
-            }
+            bool deleted = TryRegistryAction(
+                delegate { _registry.DeleteValue(ValueName); },
+                "Не удалось выключить автозапуск: ");
+            return !deleted;
         }
 
         public static string QuoteExecutablePath(string executablePath)
@@ -126,14 +108,17 @@ namespace DeepSeekWorkTime.Infrastructure
             return "\"" + executablePath + "\"";
         }
 
-        private void SafeLog(string message)
+        private bool TryRegistryAction(Action action, string failurePrefix)
         {
             try
             {
-                _log(message);
+                action();
+                return true;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                SafeLog.Write(_log, failurePrefix + exception.Message);
+                return false;
             }
         }
     }

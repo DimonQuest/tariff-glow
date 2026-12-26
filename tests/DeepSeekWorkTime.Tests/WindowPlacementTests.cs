@@ -16,6 +16,24 @@ namespace DeepSeekWorkTime.Tests
                 "Без сохранённой позиции окно встаёт в правый нижний угол основной рабочей области",
                 DefaultPositionIsBottomRightOfPrimaryArea));
             tests.Add(new TestCase(
+                "Позиция по умолчанию учитывает масштаб основного экрана",
+                DefaultPositionUsesPrimaryScale));
+            tests.Add(new TestCase(
+                "Сохранённая позиция на экране с большим DPI сохраняется без обрезки по масштабу этого экрана",
+                SavedPositionOnHigherDpiScreenIsKept));
+            tests.Add(new TestCase(
+                "Сохранённая позиция на экране с меньшим DPI сохраняется без сдвига по масштабу основного экрана",
+                SavedPositionOnLowerDpiScreenIsKept));
+            tests.Add(new TestCase(
+                "Позиция вне всех экранов прижимается с размером окна для масштаба ближайшего экрана",
+                OffscreenPositionUsesNearestScreenScale));
+            tests.Add(new TestCase(
+                "Если ни один экран не вмещает окно в своём масштабе, используется позиция по умолчанию основного экрана",
+                NoFittingScaledAreaFallsBackToDefault));
+            tests.Add(new TestCase(
+                "Позиция свёрнутого окна сохраняется по RestoreBounds, а не по координатам -32000",
+                MinimizedWindowSavesRestoredPosition));
+            tests.Add(new TestCase(
                 "Сохранённая позиция в видимой области сохраняется",
                 SavedVisiblePositionIsKept));
             tests.Add(new TestCase(
@@ -167,6 +185,127 @@ namespace DeepSeekWorkTime.Tests
                 new Rectangle[] { tiny },
                 16);
             TestAssert.Equal(new Point(0, 0), defaultOnTiny, "Позиция по умолчанию прижата к маленькому экрану");
+        }
+
+        private static void DefaultPositionUsesPrimaryScale()
+        {
+            Rectangle primary = new Rectangle(0, 0, 1920, 1040);
+            ScreenWorkingArea[] screens = new ScreenWorkingArea[]
+            {
+                new ScreenWorkingArea(primary, 1.5f)
+            };
+
+            Point position = WindowPlacement.ResolveForScreens(
+                null,
+                primary,
+                1.5f,
+                screens,
+                16,
+                ScaledSize);
+
+            TestAssert.Equal(new Point(1386, 671), position, "Позиция по умолчанию в масштабе 150%");
+        }
+
+        private static void SavedPositionOnHigherDpiScreenIsKept()
+        {
+            Rectangle primary = new Rectangle(0, 0, 1920, 1040);
+            Rectangle secondary = new Rectangle(1920, 0, 2560, 1440);
+            ScreenWorkingArea[] screens = new ScreenWorkingArea[]
+            {
+                new ScreenWorkingArea(primary, 1f),
+                new ScreenWorkingArea(secondary, 1.5f)
+            };
+
+            Point position = WindowPlacement.ResolveForScreens(
+                new Point(3970, 500),
+                primary,
+                1f,
+                screens,
+                16,
+                ScaledSize);
+
+            TestAssert.Equal(new Point(3970, 500), position, "Позиция у правого края экрана 150% сохраняется");
+        }
+
+        private static void SavedPositionOnLowerDpiScreenIsKept()
+        {
+            Rectangle primary = new Rectangle(0, 0, 2560, 1440);
+            Rectangle secondary = new Rectangle(2560, 0, 1920, 1040);
+            ScreenWorkingArea[] screens = new ScreenWorkingArea[]
+            {
+                new ScreenWorkingArea(primary, 1.5f),
+                new ScreenWorkingArea(secondary, 1f)
+            };
+
+            Point position = WindowPlacement.ResolveForScreens(
+                new Point(4140, 100),
+                primary,
+                1.5f,
+                screens,
+                16,
+                ScaledSize);
+
+            TestAssert.Equal(new Point(4140, 100), position, "Позиция у правого края экрана 100% не сдвигается размером основного экрана");
+        }
+
+        private static void OffscreenPositionUsesNearestScreenScale()
+        {
+            Rectangle primary = new Rectangle(0, 0, 1920, 1040);
+            Rectangle secondary = new Rectangle(1920, 0, 2560, 1440);
+            ScreenWorkingArea[] screens = new ScreenWorkingArea[]
+            {
+                new ScreenWorkingArea(primary, 1f),
+                new ScreenWorkingArea(secondary, 1.5f)
+            };
+
+            Point position = WindowPlacement.ResolveForScreens(
+                new Point(5000, 500),
+                primary,
+                1f,
+                screens,
+                16,
+                ScaledSize);
+
+            TestAssert.Equal(new Point(3970, 500), position, "Прижатие к экрану 150% учитывает его ширину окна 510");
+        }
+
+        private static void NoFittingScaledAreaFallsBackToDefault()
+        {
+            Rectangle tiny = new Rectangle(0, 0, 200, 100);
+            ScreenWorkingArea[] screens = new ScreenWorkingArea[]
+            {
+                new ScreenWorkingArea(tiny, 1f),
+                new ScreenWorkingArea(new Rectangle(200, 0, 200, 100), 1.5f)
+            };
+
+            Point position = WindowPlacement.ResolveForScreens(
+                new Point(500, 500),
+                tiny,
+                1f,
+                screens,
+                16,
+                ScaledSize);
+
+            TestAssert.Equal(new Point(0, 0), position, "Ни один экран не вмещает окно — позиция по умолчанию");
+        }
+
+        private static void MinimizedWindowSavesRestoredPosition()
+        {
+            TestAssert.Equal(
+                new Point(100, 200),
+                WindowPlacement.PositionToSave(true, new Point(100, 200), new Rectangle(50, 60, 340, 230)),
+                "Нормальное окно сохраняет текущую позицию");
+            TestAssert.Equal(
+                new Point(100, 200),
+                WindowPlacement.PositionToSave(false, new Point(-32000, -32000), new Rectangle(100, 200, 340, 230)),
+                "Свёрнутое окно сохраняет позицию из RestoreBounds");
+        }
+
+        private static Size ScaledSize(float scale)
+        {
+            return new Size(
+                (int)Math.Round(340 * scale),
+                (int)Math.Round(230 * scale));
         }
     }
 }

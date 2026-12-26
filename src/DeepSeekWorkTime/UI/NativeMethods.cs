@@ -14,6 +14,8 @@ namespace DeepSeekWorkTime.UI
         public const uint UlwAlpha = 0x00000002;
         public const byte AcSrcOver = 0x00;
         public const byte AcSrcAlpha = 0x01;
+        public const uint MonitorDefaultToNearest = 0x00000002;
+        public const int MdtEffectiveDpi = 0;
 
         public static readonly IntPtr DpiAwarenessContextPerMonitorAwareV2 = new IntPtr(-4);
 
@@ -119,6 +121,12 @@ namespace DeepSeekWorkTime.UI
 
         [DllImport("user32.dll")]
         public static extern uint GetDpiForWindow(IntPtr windowHandle);
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr MonitorFromRect(ref Rect rect, uint flags);
+
+        [DllImport("shcore.dll")]
+        public static extern int GetDpiForMonitor(IntPtr monitor, int dpiType, out uint dpiX, out uint dpiY);
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

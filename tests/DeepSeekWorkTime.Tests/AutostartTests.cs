@@ -49,10 +49,7 @@ namespace DeepSeekWorkTime.Tests
         {
             FakeRunRegistry registry = new FakeRunRegistry();
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
 
             bool enabled = service.SynchronizeOnStartup();
 
@@ -66,7 +63,7 @@ namespace DeepSeekWorkTime.Tests
             const string executablePath = @"C:\Apps\DeepSeek WorkTime\DeepSeekWorkTime.exe";
             FakeRunRegistry registry = new FakeRunRegistry();
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(registry, executablePath, log.Add);
+            AutostartService service = CreateService(registry, log, executablePath);
 
             bool enabled = service.SetEnabled(true);
 
@@ -87,10 +84,7 @@ namespace DeepSeekWorkTime.Tests
         {
             FakeRunRegistry registry = new FakeRunRegistry();
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
             registry.SetValue(AutostartService.ValueName, "\"C:\\Old\\DeepSeekWorkTime.exe\"");
 
             bool enabled = service.SetEnabled(false);
@@ -107,7 +101,7 @@ namespace DeepSeekWorkTime.Tests
             FakeRunRegistry registry = new FakeRunRegistry();
             List<string> log = new List<string>();
             registry.SetValue(AutostartService.ValueName, "\"C:\\Old\\DeepSeekWorkTime.exe\"");
-            AutostartService service = new AutostartService(registry, movedPath, log.Add);
+            AutostartService service = CreateService(registry, log, movedPath);
 
             bool enabled = service.SynchronizeOnStartup();
 
@@ -124,10 +118,7 @@ namespace DeepSeekWorkTime.Tests
             FakeRunRegistry registry = new FakeRunRegistry();
             registry.ThrowOnSet = true;
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
 
             bool enabled = service.SetEnabled(true);
 
@@ -143,10 +134,7 @@ namespace DeepSeekWorkTime.Tests
             registry.ThrowOnDelete = true;
             registry.SetValue(AutostartService.ValueName, "\"C:\\Old\\DeepSeekWorkTime.exe\"");
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
 
             bool enabled = service.SetEnabled(false);
 
@@ -161,10 +149,7 @@ namespace DeepSeekWorkTime.Tests
             FakeRunRegistry registry = new FakeRunRegistry();
             registry.ThrowOnGet = true;
             List<string> log = new List<string>();
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
 
             bool enabled = service.SynchronizeOnStartup();
 
@@ -180,10 +165,7 @@ namespace DeepSeekWorkTime.Tests
             List<string> log = new List<string>();
             registry.SetValue(AutostartService.ValueName, "\"C:\\Old\\DeepSeekWorkTime.exe\"");
             registry.ThrowOnSet = true;
-            AutostartService service = new AutostartService(
-                registry,
-                @"C:\Apps\DeepSeekWorkTime.exe",
-                log.Add);
+            AutostartService service = CreateService(registry, log);
 
             bool enabled = service.SynchronizeOnStartup();
 
@@ -198,9 +180,10 @@ namespace DeepSeekWorkTime.Tests
 
         private static void AutostartCheckboxHitAreaCoversBoxAndLabel()
         {
-            RectangleF box = WidgetLayout.AutostartCheckboxBox(1f);
-            RectangleF label = WidgetLayout.AutostartLabelBounds(1f);
-            RectangleF hit = WidgetLayout.AutostartCheckboxHitBounds(1f);
+            CheckboxLayout autostart = WidgetLayout.AutostartCheckbox(1f);
+            RectangleF box = autostart.Box;
+            RectangleF label = autostart.LabelBounds;
+            RectangleF hit = autostart.HitBounds;
 
             TestAssert.True(box.Width > 0f && box.Height > 0f, "Квадратик «Автозапуск» имеет размер");
             TestAssert.True(label.Left >= box.Right, "Подпись «Автозапуск» справа от квадратика");
@@ -210,20 +193,23 @@ namespace DeepSeekWorkTime.Tests
             TestAssert.True(hit.Left >= 0f && hit.Right <= WidgetLayout.LogicalWidth, "Хит-область внутри окна по ширине");
             TestAssert.True(hit.Top >= 0f && hit.Bottom <= WidgetLayout.LogicalHeight, "Хит-область внутри окна по высоте");
 
-            TestAssert.True(
-                WidgetLayout.IsOverAutostartCheckbox(1f, (int)(box.Left + box.Width / 2f), (int)(box.Top + box.Height / 2f)),
+            TestAssert.Equal(
+                WidgetControl.Autostart,
+                WidgetLayout.HitTest(1f, (int)(box.Left + box.Width / 2f), (int)(box.Top + box.Height / 2f)),
                 "Клик по квадратику «Автозапуск» попадает в чекбокс");
-            TestAssert.True(
-                WidgetLayout.IsOverAutostartCheckbox(1f, (int)(label.Left + label.Width / 2f), (int)(label.Top + label.Height / 2f)),
+            TestAssert.Equal(
+                WidgetControl.Autostart,
+                WidgetLayout.HitTest(1f, (int)(label.Left + label.Width / 2f), (int)(label.Top + label.Height / 2f)),
                 "Клик по подписи «Автозапуск» равнозначен клику по квадратику");
 
-            RectangleF utcHit = WidgetLayout.UtcCheckboxHitBounds(1f);
+            RectangleF utcHit = WidgetLayout.UtcCheckbox(1f).HitBounds;
             TestAssert.True(!utcHit.IntersectsWith(hit), "Хит-области «UTC» и «Автозапуск» не пересекаются");
             TestAssert.True(hit.Top == utcHit.Top && hit.Bottom == utcHit.Bottom, "Чекбоксы на одной строке");
 
-            RectangleF scaledHit = WidgetLayout.AutostartCheckboxHitBounds(1.5f);
-            TestAssert.True(
-                WidgetLayout.IsOverAutostartCheckbox(1.5f, (int)(scaledHit.Left + scaledHit.Width / 2f), (int)(scaledHit.Top + scaledHit.Height / 2f)),
+            CheckboxLayout scaled = WidgetLayout.AutostartCheckbox(1.5f);
+            TestAssert.Equal(
+                WidgetControl.Autostart,
+                WidgetLayout.HitTest(1.5f, (int)(scaled.HitBounds.Left + scaled.HitBounds.Width / 2f), (int)(scaled.HitBounds.Top + scaled.HitBounds.Height / 2f)),
                 "Хит-область «Автозапуск» масштабируется вместе с окном");
         }
 
@@ -231,8 +217,8 @@ namespace DeepSeekWorkTime.Tests
         {
             RectangleF close = WidgetLayout.CloseButtonBounds(1f);
             RectangleF theme = WidgetLayout.ThemeButtonBounds(1f);
-            RectangleF utc = WidgetLayout.UtcCheckboxHitBounds(1f);
-            RectangleF autostart = WidgetLayout.AutostartCheckboxHitBounds(1f);
+            RectangleF utc = WidgetLayout.UtcCheckbox(1f).HitBounds;
+            RectangleF autostart = WidgetLayout.AutostartCheckbox(1f).HitBounds;
 
             TestAssert.True(
                 WidgetLayout.IsOverControl(1f, (int)(close.Left + close.Width / 2f), (int)(close.Top + close.Height / 2f)),
@@ -253,14 +239,7 @@ namespace DeepSeekWorkTime.Tests
 
         private static void CheckboxLabelsAreReadableInAllThemes()
         {
-            WidgetTheme[] themes = new WidgetTheme[]
-            {
-                WidgetTheme.Dark,
-                WidgetTheme.Light,
-                WidgetTheme.Transparent
-            };
-
-            foreach (WidgetTheme theme in themes)
+            foreach (WidgetTheme theme in TestFiles.CreateThemes())
             {
                 WidgetThemePalette palette = WidgetThemePalette.For(theme);
                 double contrast = ContrastRatio(palette.PrimaryText, palette.OpaqueBackground);
@@ -286,6 +265,14 @@ namespace DeepSeekWorkTime.Tests
         {
             double value = channel / 255.0;
             return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+        }
+
+        private static AutostartService CreateService(
+            FakeRunRegistry registry,
+            List<string> log,
+            string executablePath = @"C:\Apps\DeepSeekWorkTime.exe")
+        {
+            return new AutostartService(registry, executablePath, log.Add);
         }
 
         private sealed class FakeRunRegistry : IRunRegistry

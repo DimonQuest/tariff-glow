@@ -9,7 +9,7 @@ namespace DeepSeekWorkTime.Tests
         public static void Register(List<TestCase> tests)
         {
             tests.Add(new TestCase(
-                "HTTP-загрузчик праздников разрешает только HTTPS-адреса",
+                "HTTP-загрузчик Государственных праздников Китая разрешает только HTTPS-адреса",
                 RejectsNonHttpsUrls));
         }
 

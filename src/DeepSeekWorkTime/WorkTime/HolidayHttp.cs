@@ -19,7 +19,7 @@ namespace DeepSeekWorkTime.WorkTime
                 !Uri.TryCreate(url, UriKind.Absolute, out uri) ||
                 !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException("Загрузка праздников разрешена только по HTTPS.");
+                throw new InvalidOperationException("Загрузка Государственных праздников Китая разрешена только по HTTPS.");
             }
 
             try

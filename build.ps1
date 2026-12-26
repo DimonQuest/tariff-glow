@@ -21,9 +21,8 @@ $sourceRoot = Join-Path $root 'src\DeepSeekWorkTime'
 $workTimeRoot = Join-Path $sourceRoot 'WorkTime'
 $settingsRoot = Join-Path $sourceRoot 'Settings'
 $infrastructureRoot = Join-Path $sourceRoot 'Infrastructure'
-$windowPlacementSource = Join-Path $sourceRoot 'UI\WindowPlacement.cs'
-$widgetThemeSource = Join-Path $sourceRoot 'UI\WidgetTheme.cs'
-$widgetLayoutSource = Join-Path $sourceRoot 'UI\WidgetLayout.cs'
+# Чистые (без WinForms) файлы UI живут в отдельной папке и целиком попадают в тесты.
+$uiCoreRoot = Join-Path $sourceRoot 'UI\Core'
 $testsRoot = Join-Path $root 'tests\DeepSeekWorkTime.Tests'
 $artifactsRoot = Join-Path $root 'artifacts'
 $distRoot = Join-Path $root 'dist'
@@ -46,9 +45,7 @@ $testSources = @()
 $testSources += Get-ChildItem -LiteralPath $workTimeRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $settingsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $infrastructureRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
-$testSources += $windowPlacementSource
-$testSources += $widgetThemeSource
-$testSources += $widgetLayoutSource
+$testSources += Get-ChildItem -LiteralPath $uiCoreRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $testsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 
 Write-Host 'Компиляция тестов...'

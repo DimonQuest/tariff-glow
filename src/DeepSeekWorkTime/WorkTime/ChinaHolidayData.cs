@@ -13,9 +13,6 @@ namespace DeepSeekWorkTime.WorkTime
     /// </summary>
     public static class ChinaHolidayData
     {
-        public const int FirstYear = 2026;
-        public const int LastYear = 2027;
-
         private static readonly DateTime[] OffDays2026 = new DateTime[]
         {
             new DateTime(2026, 1, 1), new DateTime(2026, 1, 2), new DateTime(2026, 1, 3),
@@ -48,61 +45,25 @@ namespace DeepSeekWorkTime.WorkTime
             new DateTime(2027, 10, 7)
         };
 
-        private static readonly HolidayCalendar Calendar2026 = new HolidayCalendar(OffDays2026);
-        private static readonly HolidayCalendar Calendar2027 = new HolidayCalendar(OffDays2027);
-        private static readonly HolidayCalendar AllCalendar = CreateAllCalendar();
-
-        public static HolidayCalendar GetCalendar()
-        {
-            return AllCalendar;
-        }
+        private static readonly Dictionary<int, HolidayCalendar> Calendars = CreateCalendars();
 
         public static HolidayCalendar GetYear(int year)
         {
-            if (year == FirstYear)
-            {
-                return Calendar2026;
-            }
-
-            if (year == LastYear)
-            {
-                return Calendar2027;
-            }
-
-            return HolidayCalendar.Empty;
+            HolidayCalendar calendar;
+            return Calendars.TryGetValue(year, out calendar) ? calendar : HolidayCalendar.Empty;
         }
 
         public static bool HasYear(int year)
         {
-            return year == FirstYear || year == LastYear;
+            return Calendars.ContainsKey(year);
         }
 
-        public static DateTime[] GetOffDays(int year)
+        private static Dictionary<int, HolidayCalendar> CreateCalendars()
         {
-            DateTime[] source = null;
-            if (year == FirstYear)
-            {
-                source = OffDays2026;
-            }
-            else if (year == LastYear)
-            {
-                source = OffDays2027;
-            }
-
-            if (source == null)
-            {
-                return new DateTime[0];
-            }
-
-            return (DateTime[])source.Clone();
-        }
-
-        private static HolidayCalendar CreateAllCalendar()
-        {
-            List<DateTime> dates = new List<DateTime>(OffDays2026.Length + OffDays2027.Length);
-            dates.AddRange(OffDays2026);
-            dates.AddRange(OffDays2027);
-            return new HolidayCalendar(dates);
+            Dictionary<int, HolidayCalendar> calendars = new Dictionary<int, HolidayCalendar>();
+            calendars.Add(2026, new HolidayCalendar(OffDays2026));
+            calendars.Add(2027, new HolidayCalendar(OffDays2027));
+            return calendars;
         }
     }
 }

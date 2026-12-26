@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using DeepSeekWorkTime.Infrastructure;
 
 namespace DeepSeekWorkTime.WorkTime
 {
@@ -21,7 +22,8 @@ namespace DeepSeekWorkTime.WorkTime
 
     /// <summary>
     /// Загружает Государственные праздники Китая из holiday-cn, поддерживает кэш по годам
-    /// и запасные варианты: свежий кэш, сеть, устаревший кэш, встроенный список, без праздников.
+    /// и запасные варианты: свежий кэш, сеть, устаревший кэш, встроенный список,
+    /// правило без Государственных праздников Китая.
     /// </summary>
     public sealed class HolidayLoader
     {
@@ -31,20 +33,22 @@ namespace DeepSeekWorkTime.WorkTime
             "https://raw.githubusercontent.com/NateScarlet/holiday-cn/master/{0}.json";
         public static readonly TimeSpan CacheLifetime = TimeSpan.FromHours(24);
 
-        private readonly string _cacheDirectory;
+        private const string HolidayTerm = "Государственные праздники Китая";
+
+        private readonly AppPaths _paths;
         private readonly Func<DateTimeOffset> _utcNow;
         private readonly HolidayHttpFetcher _fetch;
         private readonly Action<string> _log;
 
         public HolidayLoader(
-            string cacheDirectory,
+            AppPaths paths,
             Func<DateTimeOffset> utcNow,
             HolidayHttpFetcher fetch,
             Action<string> log)
         {
-            if (cacheDirectory == null)
+            if (paths == null)
             {
-                throw new ArgumentNullException("cacheDirectory");
+                throw new ArgumentNullException("paths");
             }
 
             if (utcNow == null)
@@ -62,7 +66,7 @@ namespace DeepSeekWorkTime.WorkTime
                 throw new ArgumentNullException("log");
             }
 
-            _cacheDirectory = cacheDirectory;
+            _paths = paths;
             _utcNow = utcNow;
             _fetch = fetch;
             _log = log;
@@ -70,23 +74,24 @@ namespace DeepSeekWorkTime.WorkTime
 
         public HolidayCalendar Refresh()
         {
-            DateTimeOffset now = _utcNow().ToUniversalTime();
-            int currentYear = now.Year;
-            HolidayCalendar first = LoadYear(currentYear, now);
-            HolidayCalendar second = LoadYear(currentYear + 1, now);
-            return HolidayCalendar.Combine(new HolidayCalendar[] { first, second });
+            return LoadYears(LoadYear);
         }
 
         public HolidayCalendar LoadLocal()
         {
+            return LoadYears(LoadLocalYear);
+        }
+
+        private HolidayCalendar LoadYears(Func<int, DateTimeOffset, HolidayCalendar> loadYear)
+        {
             DateTimeOffset now = _utcNow().ToUniversalTime();
             int currentYear = now.Year;
-            HolidayCalendar first = LoadLocalYear(currentYear);
-            HolidayCalendar second = LoadLocalYear(currentYear + 1);
+            HolidayCalendar first = loadYear(currentYear, now);
+            HolidayCalendar second = loadYear(currentYear + 1, now);
             return HolidayCalendar.Combine(new HolidayCalendar[] { first, second });
         }
 
-        private HolidayCalendar LoadLocalYear(int year)
+        private HolidayCalendar LoadLocalYear(int year, DateTimeOffset now)
         {
             HolidayCalendar cached;
             if (TryReadCache(year, out cached))
@@ -114,19 +119,20 @@ namespace DeepSeekWorkTime.WorkTime
 
             if (hasCached)
             {
-                SafeLog("Праздники " + year + ": используется устаревший кэш.");
+                SafeLog.Write(_log, LogPrefix(year) + "используется устаревший кэш.");
                 return cached;
             }
 
             if (ChinaHolidayData.HasYear(year))
             {
-                SafeLog("Праздники " + year + ": используется встроенный список.");
+                SafeLog.Write(_log, LogPrefix(year) + "используется встроенный список.");
                 return ChinaHolidayData.GetYear(year);
             }
 
-            SafeLog(
-                "Праздники " + year +
-                ": данных нет, применяется правило без Государственных праздников Китая.");
+            SafeLog.Write(
+                _log,
+                LogPrefix(year) +
+                "данных нет, применяется правило без Государственных праздников Китая.");
             return HolidayCalendar.Empty;
         }
 
@@ -144,21 +150,23 @@ namespace DeepSeekWorkTime.WorkTime
                 }
                 catch (Exception exception)
                 {
-                    SafeLog(
-                        "Праздники " + year + ": не удалось загрузить " + url + ": " + exception.Message);
+                    SafeLog.Write(
+                        _log,
+                        LogPrefix(year) + "не удалось загрузить " + url + ": " + exception.Message);
                     continue;
                 }
 
                 if (response == null)
                 {
-                    SafeLog("Праздники " + year + ": пустой ответ от " + url + ".");
+                    SafeLog.Write(_log, LogPrefix(year) + "пустой ответ от " + url + ".");
                     continue;
                 }
 
                 if (response.StatusCode != 200)
                 {
-                    SafeLog(
-                        "Праздники " + year + ": источник " + url + " вернул HTTP " +
+                    SafeLog.Write(
+                        _log,
+                        LogPrefix(year) + "источник " + url + " вернул HTTP " +
                         response.StatusCode.ToString(CultureInfo.InvariantCulture) + ".");
                     continue;
                 }
@@ -170,8 +178,9 @@ namespace DeepSeekWorkTime.WorkTime
                 }
                 catch (HolidayJsonException exception)
                 {
-                    SafeLog(
-                        "Праздники " + year + ": некорректный JSON из " + url + ": " + exception.Message);
+                    SafeLog.Write(
+                        _log,
+                        LogPrefix(year) + "некорректный JSON из " + url + ": " + exception.Message);
                     continue;
                 }
 
@@ -181,7 +190,7 @@ namespace DeepSeekWorkTime.WorkTime
                 }
                 catch (Exception exception)
                 {
-                    SafeLog("Праздники " + year + ": не удалось записать кэш: " + exception.Message);
+                    SafeLog.Write(_log, LogPrefix(year) + "не удалось записать кэш: " + exception.Message);
                 }
 
                 calendar = parsed;
@@ -194,7 +203,7 @@ namespace DeepSeekWorkTime.WorkTime
         private bool TryReadCache(int year, out HolidayCalendar calendar)
         {
             calendar = null;
-            string path = CachePath(year);
+            string path = _paths.HolidayCacheFilePath(year);
             if (!File.Exists(path))
             {
                 return false;
@@ -208,8 +217,9 @@ namespace DeepSeekWorkTime.WorkTime
             }
             catch (Exception exception)
             {
-                SafeLog(
-                    "Праздники " + year + ": не удалось прочитать кэш " + path + ": " + exception.Message);
+                SafeLog.Write(
+                    _log,
+                    LogPrefix(year) + "не удалось прочитать кэш " + path + ": " + exception.Message);
                 calendar = null;
                 return false;
             }
@@ -217,40 +227,19 @@ namespace DeepSeekWorkTime.WorkTime
 
         private bool IsFresh(int year, DateTimeOffset now)
         {
-            DateTime lastWriteUtc = File.GetLastWriteTimeUtc(CachePath(year));
+            DateTime lastWriteUtc = File.GetLastWriteTimeUtc(_paths.HolidayCacheFilePath(year));
             return now.UtcDateTime - lastWriteUtc <= CacheLifetime;
         }
 
-        private void SafeLog(string message)
+        private static string LogPrefix(int year)
         {
-            try
-            {
-                _log(message);
-            }
-            catch (Exception)
-            {
-            }
-        }
-
-        private string CachePath(int year)
-        {
-            return Path.Combine(
-                _cacheDirectory,
-                "holidays-" + year.ToString(CultureInfo.InvariantCulture) + ".json");
+            return HolidayTerm + " " + year.ToString(CultureInfo.InvariantCulture) + ": ";
         }
 
         private void WriteCache(int year, string body, DateTimeOffset now)
         {
-            Directory.CreateDirectory(_cacheDirectory);
-            string path = CachePath(year);
-            string temporaryPath = path + ".tmp";
-            File.WriteAllText(temporaryPath, body, new UTF8Encoding(false));
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-
-            File.Move(temporaryPath, path);
+            string path = _paths.HolidayCacheFilePath(year);
+            AtomicFile.WriteAllText(path, body, new UTF8Encoding(false));
             File.SetLastWriteTimeUtc(path, now.UtcDateTime);
         }
     }

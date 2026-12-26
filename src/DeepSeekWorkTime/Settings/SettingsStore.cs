@@ -60,24 +60,13 @@ namespace DeepSeekWorkTime.Settings
                     return settings;
                 }
             }
-            catch (SerializationException)
+            catch (Exception exception)
             {
-                return new WidgetSettings();
-            }
-            catch (IOException)
-            {
-                return new WidgetSettings();
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return new WidgetSettings();
-            }
-            catch (NotSupportedException)
-            {
-                return new WidgetSettings();
-            }
-            catch (ArgumentException)
-            {
+                if (!IsStorageFailure(exception))
+                {
+                    throw;
+                }
+
                 return new WidgetSettings();
             }
         }
@@ -89,75 +78,33 @@ namespace DeepSeekWorkTime.Settings
                 throw new ArgumentNullException("settings");
             }
 
-            string tempPath = _filePath + ".tmp";
             try
             {
-                string directory = Path.GetDirectoryName(_filePath);
-                if (!string.IsNullOrEmpty(directory))
+                AtomicFile.Write(_filePath, delegate(Stream stream)
                 {
-                    Directory.CreateDirectory(directory);
-                }
-
-                DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(WidgetSettings));
-                using (FileStream stream = new FileStream(
-                    tempPath,
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None))
-                {
+                    DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(WidgetSettings));
                     serializer.WriteObject(stream, settings);
-                }
-
-                if (File.Exists(_filePath))
-                {
-                    File.Delete(_filePath);
-                }
-
-                File.Move(tempPath, _filePath);
+                });
                 return true;
             }
-            catch (SerializationException)
+            catch (Exception exception)
             {
-                CleanupTemp(tempPath);
-                return false;
-            }
-            catch (IOException)
-            {
-                CleanupTemp(tempPath);
-                return false;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                CleanupTemp(tempPath);
-                return false;
-            }
-            catch (NotSupportedException)
-            {
-                CleanupTemp(tempPath);
-                return false;
-            }
-            catch (ArgumentException)
-            {
-                CleanupTemp(tempPath);
+                if (!IsStorageFailure(exception))
+                {
+                    throw;
+                }
+
                 return false;
             }
         }
 
-        private static void CleanupTemp(string tempPath)
+        private static bool IsStorageFailure(Exception exception)
         {
-            try
-            {
-                if (File.Exists(tempPath))
-                {
-                    File.Delete(tempPath);
-                }
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
+            return exception is SerializationException ||
+                exception is IOException ||
+                exception is UnauthorizedAccessException ||
+                exception is NotSupportedException ||
+                exception is ArgumentException;
         }
 
         private static AppPaths RequirePaths(AppPaths paths)

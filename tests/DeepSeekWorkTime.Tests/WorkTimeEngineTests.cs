@@ -59,10 +59,10 @@ namespace DeepSeekWorkTime.Tests
                 "Переключатель UTC меняет только часы и подпись зоны",
                 UtcModeDoesNotChangePeriodOrCountdown));
             tests.Add(new TestCase(
-                "Весенний фестиваль 2026 года делает праздничные будни Дешёвым временем, а перенесённые выходные — тоже",
+                "Весенний фестиваль 2026 года: будни, приходящиеся на Государственные праздники Китая, относятся к Дешёвому времени, как и перенесённые выходные",
                 SpringFestival2026UsesFixtureHolidays));
             tests.Add(new TestCase(
-                "Весенний фестиваль 2027 года делает праздничные будни Дешёвым временем, а перенесённые выходные — тоже",
+                "Весенний фестиваль 2027 года: будни, приходящиеся на Государственные праздники Китая, относятся к Дешёвому времени, как и перенесённые выходные",
                 SpringFestival2027UsesFixtureHolidays));
             tests.Add(new TestCase(
                 "Государственные праздники Китая 2026–2027 пропускаются при переходе через год",
@@ -105,10 +105,13 @@ namespace DeepSeekWorkTime.Tests
             cases.Add(new BoundaryCase("00:00:00", 0, 0, 0, TariffPeriod.CheapTime, Utc(2026, 12, 28, 1, 0, 0), "01:00:00"));
             cases.Add(new BoundaryCase("00:59:59", 0, 59, 59, TariffPeriod.CheapTime, Utc(2026, 12, 28, 1, 0, 0), "00:00:01"));
             cases.Add(new BoundaryCase("01:00:00", 1, 0, 0, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 4, 0, 0), "03:00:00"));
+            cases.Add(new BoundaryCase("01:00:01", 1, 0, 1, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 4, 0, 0), "02:59:59"));
             cases.Add(new BoundaryCase("03:59:59", 3, 59, 59, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 4, 0, 0), "00:00:01"));
             cases.Add(new BoundaryCase("04:00:00", 4, 0, 0, TariffPeriod.CheapTime, Utc(2026, 12, 28, 6, 0, 0), "02:00:00"));
+            cases.Add(new BoundaryCase("04:00:01", 4, 0, 1, TariffPeriod.CheapTime, Utc(2026, 12, 28, 6, 0, 0), "01:59:59"));
             cases.Add(new BoundaryCase("05:59:59", 5, 59, 59, TariffPeriod.CheapTime, Utc(2026, 12, 28, 6, 0, 0), "00:00:01"));
             cases.Add(new BoundaryCase("06:00:00", 6, 0, 0, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 10, 0, 0), "04:00:00"));
+            cases.Add(new BoundaryCase("06:00:01", 6, 0, 1, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 10, 0, 0), "03:59:59"));
             cases.Add(new BoundaryCase("09:59:59", 9, 59, 59, TariffPeriod.ExpensiveTime, Utc(2026, 12, 28, 10, 0, 0), "00:00:01"));
             cases.Add(new BoundaryCase("10:00:00", 10, 0, 0, TariffPeriod.CheapTime, Utc(2026, 12, 29, 1, 0, 0), "15:00:00"));
             cases.Add(new BoundaryCase("10:00:01", 10, 0, 1, TariffPeriod.CheapTime, Utc(2026, 12, 29, 1, 0, 0), "14:59:59"));
@@ -343,10 +346,10 @@ namespace DeepSeekWorkTime.Tests
             HolidayCalendar holidays = FixtureHolidays();
 
             WorkTimeState holidayMorning = At(2026, 2, 17, 3, 0, 0, holidays: holidays);
-            TestAssert.Equal(TariffPeriod.CheapTime, holidayMorning.Period, "Праздничный вторник 17.02.2026 03:00 UTC");
-            TestAssert.Equal(CheapLabel, holidayMorning.PeriodLabel, "Бейдж в праздничный вторник 2026");
-            TestAssert.Equal(Utc(2026, 2, 24, 1, 0, 0), holidayMorning.NextSwitchUtc, "Первое переключение после праздников 2026");
-            TestAssert.Equal("6 д 22:00:00", holidayMorning.CountdownText, "Отсчёт через праздники 2026");
+            TestAssert.Equal(TariffPeriod.CheapTime, holidayMorning.Period, "Вторник, приходящийся на Государственный праздник Китая, 17.02.2026 03:00 UTC");
+            TestAssert.Equal(CheapLabel, holidayMorning.PeriodLabel, "Бейдж в Государственный праздник Китая (вторник 17.02.2026)");
+            TestAssert.Equal(Utc(2026, 2, 24, 1, 0, 0), holidayMorning.NextSwitchUtc, "Первое переключение после Государственных праздников Китая 2026");
+            TestAssert.Equal("6 д 22:00:00", holidayMorning.CountdownText, "Отсчёт через Государственные праздники Китая 2026");
 
             WorkTimeState dayBeforeHolidayEnd = At(2026, 2, 24, 0, 59, 59, holidays: holidays);
             TestAssert.Equal(TariffPeriod.CheapTime, dayBeforeHolidayEnd.Period, "За секунду до 01:00 24.02.2026");
@@ -354,8 +357,8 @@ namespace DeepSeekWorkTime.Tests
             TestAssert.Equal("00:00:01", dayBeforeHolidayEnd.CountdownText, "Отсчёт 24.02.2026");
 
             WorkTimeState afterHoliday = At(2026, 2, 24, 1, 0, 0, holidays: holidays);
-            TestAssert.Equal(TariffPeriod.ExpensiveTime, afterHoliday.Period, "День после праздников 24.02.2026 01:00 UTC");
-            TestAssert.Equal(ExpensiveLabel, afterHoliday.PeriodLabel, "Бейдж в день после праздников 2026");
+            TestAssert.Equal(TariffPeriod.ExpensiveTime, afterHoliday.Period, "День после Государственных праздников Китая 24.02.2026 01:00 UTC");
+            TestAssert.Equal(ExpensiveLabel, afterHoliday.PeriodLabel, "Бейдж в день после Государственных праздников Китая 2026");
             TestAssert.Equal(Utc(2026, 2, 24, 4, 0, 0), afterHoliday.NextSwitchUtc, "Конец интервала 24.02.2026");
             TestAssert.Equal("03:00:00", afterHoliday.CountdownText, "Отсчёт 24.02.2026 после 01:00");
 
@@ -375,10 +378,10 @@ namespace DeepSeekWorkTime.Tests
             HolidayCalendar holidays = FixtureHolidays();
 
             WorkTimeState holidayMorning = At(2027, 2, 8, 3, 0, 0, holidays: holidays);
-            TestAssert.Equal(TariffPeriod.CheapTime, holidayMorning.Period, "Праздничный понедельник 08.02.2027 03:00 UTC");
-            TestAssert.Equal(CheapLabel, holidayMorning.PeriodLabel, "Бейдж в праздничный понедельник 2027");
-            TestAssert.Equal(Utc(2027, 2, 15, 1, 0, 0), holidayMorning.NextSwitchUtc, "Первое переключение после праздников 2027");
-            TestAssert.Equal("6 д 22:00:00", holidayMorning.CountdownText, "Отсчёт через праздники 2027");
+            TestAssert.Equal(TariffPeriod.CheapTime, holidayMorning.Period, "Понедельник, приходящийся на Государственный праздник Китая, 08.02.2027 03:00 UTC");
+            TestAssert.Equal(CheapLabel, holidayMorning.PeriodLabel, "Бейдж в Государственный праздник Китая (понедельник 08.02.2027)");
+            TestAssert.Equal(Utc(2027, 2, 15, 1, 0, 0), holidayMorning.NextSwitchUtc, "Первое переключение после Государственных праздников Китая 2027");
+            TestAssert.Equal("6 д 22:00:00", holidayMorning.CountdownText, "Отсчёт через Государственные праздники Китая 2027");
 
             WorkTimeState makeUpSunday = At(2027, 2, 14, 3, 0, 0, holidays: holidays);
             TestAssert.Equal(TariffPeriod.CheapTime, makeUpSunday.Period, "Перенесённое рабочее воскресенье 14.02.2027 остаётся Дешёвым временем");
@@ -386,8 +389,8 @@ namespace DeepSeekWorkTime.Tests
             TestAssert.Equal("22:00:00", makeUpSunday.CountdownText, "Отсчёт от перенесённого воскресенья 2027");
 
             WorkTimeState afterHoliday = At(2027, 2, 15, 1, 0, 0, holidays: holidays);
-            TestAssert.Equal(TariffPeriod.ExpensiveTime, afterHoliday.Period, "День после праздников 15.02.2027 01:00 UTC");
-            TestAssert.Equal(ExpensiveLabel, afterHoliday.PeriodLabel, "Бейдж в день после праздников 2027");
+            TestAssert.Equal(TariffPeriod.ExpensiveTime, afterHoliday.Period, "День после Государственных праздников Китая 15.02.2027 01:00 UTC");
+            TestAssert.Equal(ExpensiveLabel, afterHoliday.PeriodLabel, "Бейдж в день после Государственных праздников Китая 2027");
             TestAssert.Equal(Utc(2027, 2, 15, 4, 0, 0), afterHoliday.NextSwitchUtc, "Конец интервала 15.02.2027");
             TestAssert.Equal("03:00:00", afterHoliday.CountdownText, "Отсчёт 15.02.2027 после 01:00");
         }
@@ -399,7 +402,7 @@ namespace DeepSeekWorkTime.Tests
             WorkTimeState newYearEve = At(2026, 12, 31, 10, 0, 0, holidays: holidays);
             TestAssert.Equal(TariffPeriod.CheapTime, newYearEve.Period, "31.12.2026 10:00 UTC");
             TestAssert.Equal(Utc(2027, 1, 4, 1, 0, 0), newYearEve.NextSwitchUtc, "Первый рабочий понедельник 2027 года");
-            TestAssert.Equal("3 д 15:00:00", newYearEve.CountdownText, "Отсчёт через праздники и выходные Нового года");
+            TestAssert.Equal("3 д 15:00:00", newYearEve.CountdownText, "Отсчёт через Государственные праздники Китая и выходные Нового года");
 
             WorkTimeState newYearDay = At(2027, 1, 1, 3, 0, 0, holidays: holidays);
             TestAssert.Equal(TariffPeriod.CheapTime, newYearDay.Period, "01.01.2027 — Государственный праздник Китая");

@@ -210,27 +210,16 @@ namespace DeepSeekWorkTime.Tests
 
         private static void WithTempSettingsStore(Action<string, SettingsStore> test)
         {
-            string root = Path.Combine(
-                Path.GetTempPath(),
-                "DeepSeekWorkTimeTests-" + Guid.NewGuid().ToString("N"));
-            try
+            using (TempDirectory temp = TestFiles.CreateTempDirectory())
             {
-                Directory.CreateDirectory(root);
-                SettingsStore store = new SettingsStore(SettingsFile(root));
-                test(root, store);
-            }
-            finally
-            {
-                if (Directory.Exists(root))
-                {
-                    Directory.Delete(root, true);
-                }
+                SettingsStore store = new SettingsStore(TestFiles.SettingsFile(temp.Path));
+                test(temp.Path, store);
             }
         }
 
         private static string SettingsFile(string root)
         {
-            return Path.Combine(root, "DeepSeek WorkTime", "settings.json");
+            return TestFiles.SettingsFile(root);
         }
     }
 }

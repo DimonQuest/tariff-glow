@@ -7,6 +7,32 @@ using DeepSeekWorkTime.WorkTime;
 namespace DeepSeekWorkTime.UI
 {
     /// <summary>
+    /// Состояние отрисовки: снимок времени, настройки и наведённый элемент.
+    /// </summary>
+    internal sealed class WidgetViewState
+    {
+        public WorkTimeState Time { get; private set; }
+        public bool UseUtc { get; private set; }
+        public WidgetTheme Theme { get; private set; }
+        public bool AutostartEnabled { get; private set; }
+        public WidgetControl Hovered { get; private set; }
+
+        public WidgetViewState(
+            WorkTimeState time,
+            bool useUtc,
+            WidgetTheme theme,
+            bool autostartEnabled,
+            WidgetControl hovered)
+        {
+            Time = time;
+            UseUtc = useUtc;
+            Theme = theme;
+            AutostartEnabled = autostartEnabled;
+            Hovered = hovered;
+        }
+    }
+
+    /// <summary>
     /// Ручная отрисовка карточки виджета в тёмной, светлой и прозрачной темах.
     /// Все темы используют один путь отрисовки; различается только палитра и
     /// альфа-канал фона (255 для тёмной и светлой, 191 для прозрачной).
@@ -46,19 +72,10 @@ namespace DeepSeekWorkTime.UI
             _themeIconFont = CreateFont("Segoe UI Symbol", 16.5f, FontStyle.Regular);
         }
 
-        public void Paint(
-            Graphics graphics,
-            Size size,
-            WorkTimeState state,
-            bool useUtc,
-            WidgetTheme theme,
-            bool closeHover,
-            bool themeHover,
-            bool utcHover,
-            bool autostartEnabled,
-            bool autostartHover)
+        public void Paint(Graphics graphics, Size size, WidgetViewState view)
         {
-            WidgetThemePalette palette = WidgetThemePalette.For(theme);
+            WorkTimeState state = view.Time;
+            WidgetThemePalette palette = WidgetThemePalette.For(view.Theme);
 
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -71,11 +88,15 @@ namespace DeepSeekWorkTime.UI
             DrawBadge(graphics, state, accent);
             DrawClock(graphics, state, accent, palette);
             DrawZoneLabel(graphics, state, size, palette);
-            DrawUtcCheckbox(graphics, useUtc, utcHover, palette);
-            DrawAutostartCheckbox(graphics, autostartEnabled, autostartHover, palette);
+            DrawUtcCheckbox(graphics, view.UseUtc, view.Hovered == WidgetControl.Utc, palette);
+            DrawAutostartCheckbox(
+                graphics,
+                view.AutostartEnabled,
+                view.Hovered == WidgetControl.Autostart,
+                palette);
             DrawCountdown(graphics, state, size, palette);
-            DrawThemeButton(graphics, theme, themeHover, palette);
-            DrawCloseButton(graphics, closeHover, palette);
+            DrawThemeButton(graphics, view.Theme, view.Hovered == WidgetControl.Theme, palette);
+            DrawCloseButton(graphics, view.Hovered == WidgetControl.Close, palette);
         }
 
         public void Dispose()
@@ -194,16 +215,13 @@ namespace DeepSeekWorkTime.UI
 
         private void DrawUtcCheckbox(Graphics graphics, bool useUtc, bool hover, WidgetThemePalette palette)
         {
-            float s = _scale;
             DrawCheckbox(
                 graphics,
                 "UTC",
                 useUtc,
                 hover,
                 palette,
-                WidgetLayout.UtcCheckboxHitBounds(s),
-                WidgetLayout.UtcCheckboxBox(s),
-                WidgetLayout.UtcLabelBounds(s));
+                WidgetLayout.UtcCheckbox(_scale));
         }
 
         private void DrawAutostartCheckbox(
@@ -212,16 +230,13 @@ namespace DeepSeekWorkTime.UI
             bool hover,
             WidgetThemePalette palette)
         {
-            float s = _scale;
             DrawCheckbox(
                 graphics,
                 "Автозапуск",
                 autostartEnabled,
                 hover,
                 palette,
-                WidgetLayout.AutostartCheckboxHitBounds(s),
-                WidgetLayout.AutostartCheckboxBox(s),
-                WidgetLayout.AutostartLabelBounds(s));
+                WidgetLayout.AutostartCheckbox(_scale));
         }
 
         private void DrawCheckbox(
@@ -230,16 +245,15 @@ namespace DeepSeekWorkTime.UI
             bool isChecked,
             bool hover,
             WidgetThemePalette palette,
-            RectangleF hitBounds,
-            RectangleF box,
-            RectangleF labelRect)
+            CheckboxLayout layout)
         {
             float s = _scale;
             Color opaqueBackground = palette.OpaqueBackground;
+            RectangleF box = layout.Box;
 
             if (hover)
             {
-                using (GraphicsPath path = CreateRoundedRectangle(hitBounds, 7f * s))
+                using (GraphicsPath path = CreateRoundedRectangle(layout.HitBounds, 7f * s))
                 using (SolidBrush hoverBrush = new SolidBrush(Blend(opaqueBackground, palette.PrimaryText, 20)))
                 {
                     graphics.FillPath(hoverBrush, path);
@@ -287,7 +301,7 @@ namespace DeepSeekWorkTime.UI
             using (StringFormat format = CreateFormat(StringAlignment.Near))
             using (SolidBrush brush = new SolidBrush(palette.PrimaryText))
             {
-                graphics.DrawString(label, _smallFont, brush, labelRect, format);
+                graphics.DrawString(label, _smallFont, brush, layout.LabelBounds, format);
             }
         }
 
@@ -323,14 +337,7 @@ namespace DeepSeekWorkTime.UI
             float s = _scale;
             RectangleF bounds = WidgetLayout.ThemeButtonBounds(s);
 
-            if (themeHover)
-            {
-                using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * s))
-                using (SolidBrush hoverBrush = new SolidBrush(Blend(palette.OpaqueBackground, palette.PrimaryText, 22)))
-                {
-                    graphics.FillPath(hoverBrush, path);
-                }
-            }
+            DrawButtonHover(graphics, bounds, themeHover, palette);
 
             string icon = WidgetThemeRules.NextIcon(theme);
             Color color = themeHover
@@ -349,14 +356,7 @@ namespace DeepSeekWorkTime.UI
             float s = _scale;
             RectangleF bounds = WidgetLayout.CloseButtonBounds(s);
 
-            if (closeHover)
-            {
-                using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * s))
-                using (SolidBrush hoverBrush = new SolidBrush(Blend(palette.OpaqueBackground, palette.PrimaryText, 22)))
-                {
-                    graphics.FillPath(hoverBrush, path);
-                }
-            }
+            DrawButtonHover(graphics, bounds, closeHover, palette);
 
             float centerX = bounds.X + bounds.Width / 2f;
             float centerY = bounds.Y + bounds.Height / 2f;
@@ -371,6 +371,24 @@ namespace DeepSeekWorkTime.UI
                 pen.EndCap = LineCap.Round;
                 graphics.DrawLine(pen, centerX - arm, centerY - arm, centerX + arm, centerY + arm);
                 graphics.DrawLine(pen, centerX + arm, centerY - arm, centerX - arm, centerY + arm);
+            }
+        }
+
+        private void DrawButtonHover(
+            Graphics graphics,
+            RectangleF bounds,
+            bool hover,
+            WidgetThemePalette palette)
+        {
+            if (!hover)
+            {
+                return;
+            }
+
+            using (GraphicsPath path = CreateRoundedRectangle(bounds, 7f * _scale))
+            using (SolidBrush hoverBrush = new SolidBrush(Blend(palette.OpaqueBackground, palette.PrimaryText, 22)))
+            {
+                graphics.FillPath(hoverBrush, path);
             }
         }
 

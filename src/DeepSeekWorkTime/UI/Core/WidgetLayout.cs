@@ -4,6 +4,41 @@ using System.Drawing;
 namespace DeepSeekWorkTime.UI
 {
     /// <summary>
+    /// Интерактивные элементы виджета. Единый список используется для
+    /// хит-тестинга, наведения, кликов и запрета перетаскивания окна.
+    /// </summary>
+    internal enum WidgetControl
+    {
+        None,
+        Close,
+        Theme,
+        Utc,
+        Autostart
+    }
+
+    /// <summary>
+    /// Геометрия чекбокса: квадратик, подпись и общая хит-область.
+    /// </summary>
+    internal sealed class CheckboxLayout
+    {
+        public RectangleF Box { get; private set; }
+        public RectangleF LabelBounds { get; private set; }
+        public RectangleF HitBounds { get; private set; }
+
+        public CheckboxLayout(RectangleF box, RectangleF labelBounds, RectangleF hitBounds)
+        {
+            Box = box;
+            LabelBounds = labelBounds;
+            HitBounds = hitBounds;
+        }
+
+        public bool Contains(int x, int y)
+        {
+            return HitBounds.Contains(x, y);
+        }
+    }
+
+    /// <summary>
     /// Общие размеры и геометрия окна, которые нужны и форме, и отрисовке.
     /// </summary>
     internal static class WidgetLayout
@@ -49,11 +84,6 @@ namespace DeepSeekWorkTime.UI
                 ThemeButtonSize * scale);
         }
 
-        public static bool IsOverThemeButton(float scale, int x, int y)
-        {
-            return ThemeButtonBounds(scale).Contains(x, y);
-        }
-
         public static RectangleF CloseButtonBounds(float scale)
         {
             return new RectangleF(
@@ -63,49 +93,42 @@ namespace DeepSeekWorkTime.UI
                 CloseButtonSize * scale);
         }
 
-        public static bool IsOverCloseButton(float scale, int x, int y)
+        public static CheckboxLayout UtcCheckbox(float scale)
         {
-            return CloseButtonBounds(scale).Contains(x, y);
+            return CreateCheckbox(scale, UtcCheckboxLeft, UtcLabelWidth);
         }
 
-        public static RectangleF UtcCheckboxBox(float scale)
+        public static CheckboxLayout AutostartCheckbox(float scale)
         {
-            return CheckboxBox(scale, UtcCheckboxLeft);
+            return CreateCheckbox(scale, AutostartCheckboxLeft, AutostartLabelWidth);
         }
 
-        public static RectangleF UtcLabelBounds(float scale)
+        /// <summary>
+        /// Единый хит-тест всех интерактивных областей окна.
+        /// </summary>
+        public static WidgetControl HitTest(float scale, int x, int y)
         {
-            return CheckboxLabelBounds(scale, UtcCheckboxLeft, UtcLabelWidth);
-        }
+            if (CloseButtonBounds(scale).Contains(x, y))
+            {
+                return WidgetControl.Close;
+            }
 
-        public static RectangleF UtcCheckboxHitBounds(float scale)
-        {
-            return CheckboxHitBounds(scale, UtcCheckboxLeft, UtcLabelWidth);
-        }
+            if (ThemeButtonBounds(scale).Contains(x, y))
+            {
+                return WidgetControl.Theme;
+            }
 
-        public static bool IsOverUtcCheckbox(float scale, int x, int y)
-        {
-            return UtcCheckboxHitBounds(scale).Contains(x, y);
-        }
+            if (UtcCheckbox(scale).Contains(x, y))
+            {
+                return WidgetControl.Utc;
+            }
 
-        public static RectangleF AutostartCheckboxBox(float scale)
-        {
-            return CheckboxBox(scale, AutostartCheckboxLeft);
-        }
+            if (AutostartCheckbox(scale).Contains(x, y))
+            {
+                return WidgetControl.Autostart;
+            }
 
-        public static RectangleF AutostartLabelBounds(float scale)
-        {
-            return CheckboxLabelBounds(scale, AutostartCheckboxLeft, AutostartLabelWidth);
-        }
-
-        public static RectangleF AutostartCheckboxHitBounds(float scale)
-        {
-            return CheckboxHitBounds(scale, AutostartCheckboxLeft, AutostartLabelWidth);
-        }
-
-        public static bool IsOverAutostartCheckbox(float scale, int x, int y)
-        {
-            return AutostartCheckboxHitBounds(scale).Contains(x, y);
+            return WidgetControl.None;
         }
 
         /// <summary>
@@ -114,37 +137,27 @@ namespace DeepSeekWorkTime.UI
         /// </summary>
         public static bool IsOverControl(float scale, int x, int y)
         {
-            return IsOverCloseButton(scale, x, y) ||
-                IsOverThemeButton(scale, x, y) ||
-                IsOverUtcCheckbox(scale, x, y) ||
-                IsOverAutostartCheckbox(scale, x, y);
+            return HitTest(scale, x, y) != WidgetControl.None;
         }
 
-        private static RectangleF CheckboxBox(float scale, float left)
+        private static CheckboxLayout CreateCheckbox(float scale, float left, float labelWidth)
         {
-            return new RectangleF(
+            RectangleF box = new RectangleF(
                 left * scale,
                 CheckboxTop * scale,
                 CheckboxSize * scale,
                 CheckboxSize * scale);
-        }
-
-        private static RectangleF CheckboxLabelBounds(float scale, float left, float labelWidth)
-        {
-            return new RectangleF(
+            RectangleF label = new RectangleF(
                 (left + CheckboxSize + CheckboxLabelGap) * scale,
                 (CheckboxTop + CheckboxLabelOffsetY) * scale,
                 labelWidth * scale,
                 (CheckboxSize + 8f) * scale);
-        }
-
-        private static RectangleF CheckboxHitBounds(float scale, float left, float labelWidth)
-        {
-            return new RectangleF(
+            RectangleF hit = new RectangleF(
                 (left - CheckboxHitPaddingX) * scale,
                 (CheckboxTop - CheckboxHitPaddingY) * scale,
                 (CheckboxSize + CheckboxLabelGap + labelWidth + CheckboxHitPaddingX * 2f) * scale,
                 (CheckboxSize + CheckboxHitPaddingY * 2f) * scale);
+            return new CheckboxLayout(box, label, hit);
         }
     }
 }
