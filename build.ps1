@@ -17,6 +17,7 @@ if (-not (Test-Path -LiteralPath $csc)) {
 $sourceRoot = Join-Path $root 'src\DeepSeekWorkTime'
 $workTimeRoot = Join-Path $sourceRoot 'WorkTime'
 $settingsRoot = Join-Path $sourceRoot 'Settings'
+$infrastructureRoot = Join-Path $sourceRoot 'Infrastructure'
 $windowPlacementSource = Join-Path $sourceRoot 'UI\WindowPlacement.cs'
 $testsRoot = Join-Path $root 'tests\DeepSeekWorkTime.Tests'
 $artifactsRoot = Join-Path $root 'artifacts'
@@ -39,6 +40,7 @@ $compilerArgs = @('/nologo', '/platform:anycpu', '/optimize+', '/codepage:65001'
 $testSources = @()
 $testSources += Get-ChildItem -LiteralPath $workTimeRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $settingsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
+$testSources += Get-ChildItem -LiteralPath $infrastructureRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += $windowPlacementSource
 $testSources += Get-ChildItem -LiteralPath $testsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 

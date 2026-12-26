@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using DeepSeekWorkTime.Infrastructure;
 using DeepSeekWorkTime.Settings;
 
 namespace DeepSeekWorkTime.Tests
@@ -50,7 +51,7 @@ namespace DeepSeekWorkTime.Tests
                 paths.SettingsFilePath,
                 "Файл настроек");
             TestAssert.Equal(
-                Path.Combine(root, "DeepSeek WorkTime", "holidays", "2026.json"),
+                Path.Combine(root, "DeepSeek WorkTime", "holidays-2026.json"),
                 paths.HolidayCacheFilePath(2026),
                 "Файл кэша Государственных праздников Китая на год");
             TestAssert.Equal(
@@ -69,7 +70,7 @@ namespace DeepSeekWorkTime.Tests
                 paths.SettingsFilePath,
                 "Файл настроек по умолчанию");
             TestAssert.Equal(
-                Path.Combine(localAppData, "DeepSeek WorkTime", "holidays", "2027.json"),
+                Path.Combine(localAppData, "DeepSeek WorkTime", "holidays-2027.json"),
                 paths.HolidayCacheFilePath(2027),
                 "Кэш Государственных праздников Китая по умолчанию");
         }

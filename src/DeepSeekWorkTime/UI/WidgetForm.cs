@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using DeepSeekWorkTime.Infrastructure;
 using DeepSeekWorkTime.Settings;
 using DeepSeekWorkTime.WorkTime;
 
@@ -11,13 +12,16 @@ namespace DeepSeekWorkTime.UI
     internal sealed class WidgetForm : Form
     {
         private readonly Timer _timer;
-        private readonly HolidayCalendar _holidays;
+        private readonly HolidayLoader _holidayLoader;
+        private readonly System.Threading.Timer _holidayTimer;
         private readonly SettingsStore _settingsStore;
         private readonly WidgetSettings _settings;
+        private HolidayCalendar _holidays;
         private WidgetRenderer _renderer;
         private WorkTimeState _state;
         private bool _closeHover;
         private bool _utcHover;
+        private int _holidayRefreshRunning;
 
         public WidgetForm()
             : this(new AppPaths())
@@ -26,9 +30,24 @@ namespace DeepSeekWorkTime.UI
 
         internal WidgetForm(AppPaths paths)
         {
-            _holidays = HolidayCalendar.Empty;
+            if (paths == null)
+            {
+                throw new ArgumentNullException("paths");
+            }
+
             _settingsStore = new SettingsStore(paths);
             _settings = _settingsStore.Load();
+            _holidayLoader = new HolidayLoader(
+                paths.DataDirectory,
+                delegate { return DateTimeOffset.UtcNow; },
+                HolidayHttp.Get,
+                AppLog.Write);
+            _holidays = _holidayLoader.LoadLocal();
+            _holidayTimer = new System.Threading.Timer(
+                OnHolidayTimerTick,
+                null,
+                System.Threading.Timeout.Infinite,
+                System.Threading.Timeout.Infinite);
             _renderer = new WidgetRenderer(1f);
             _timer = new Timer();
             _timer.Tick += OnTimerTick;
@@ -59,6 +78,7 @@ namespace DeepSeekWorkTime.UI
             UpdateState();
             ScheduleNextTick();
             _timer.Start();
+            _holidayTimer.Change(TimeSpan.Zero, TimeSpan.FromDays(1));
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -168,6 +188,11 @@ namespace DeepSeekWorkTime.UI
                     _timer.Dispose();
                 }
 
+                if (_holidayTimer != null)
+                {
+                    _holidayTimer.Dispose();
+                }
+
                 if (_renderer != null)
                 {
                     _renderer.Dispose();
@@ -183,6 +208,44 @@ namespace DeepSeekWorkTime.UI
             UpdateState();
             ScheduleNextTick();
             Invalidate();
+        }
+
+        private void OnHolidayTimerTick(object state)
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref _holidayRefreshRunning, 1, 0) != 0)
+            {
+                return;
+            }
+
+            try
+            {
+                HolidayCalendar updated = _holidayLoader.Refresh();
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        if (IsDisposed)
+                        {
+                            return;
+                        }
+
+                        _holidays = updated;
+                        UpdateState();
+                        Invalidate();
+                    }));
+                }
+                catch (InvalidOperationException)
+                {
+                }
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("Не удалось обновить Государственные праздники Китая", exception);
+            }
+            finally
+            {
+                System.Threading.Interlocked.Exchange(ref _holidayRefreshRunning, 0);
+            }
         }
 
         private void UpdateState()

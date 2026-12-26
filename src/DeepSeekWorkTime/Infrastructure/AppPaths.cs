@@ -2,15 +2,17 @@ using System;
 using System.Globalization;
 using System.IO;
 
-namespace DeepSeekWorkTime.Settings
+namespace DeepSeekWorkTime.Infrastructure
 {
     /// <summary>
-    /// Пути пользовательских данных приложения в LocalAppData.
-    /// Общий для настроек, кэша Государственных праздников Китая и лога.
+    /// Общие пути пользовательских данных приложения в LocalAppData:
+    /// настройки, кэш Государственных праздников Китая и лог.
     /// </summary>
     public sealed class AppPaths
     {
-        public const string AppFolderName = "DeepSeek WorkTime";
+        public const string FolderName = "DeepSeek WorkTime";
+        public const string LogFileName = "app.log";
+        public const string SettingsFileName = "settings.json";
 
         private readonly string _dataDirectory;
 
@@ -26,7 +28,7 @@ namespace DeepSeekWorkTime.Settings
                 throw new ArgumentException("Не задана папка LocalAppData.", "localAppDataRoot");
             }
 
-            _dataDirectory = Path.Combine(localAppDataRoot, AppFolderName);
+            _dataDirectory = Path.Combine(localAppDataRoot, FolderName);
         }
 
         public string DataDirectory
@@ -36,24 +38,19 @@ namespace DeepSeekWorkTime.Settings
 
         public string SettingsFilePath
         {
-            get { return Path.Combine(_dataDirectory, "settings.json"); }
-        }
-
-        public string HolidayCacheDirectory
-        {
-            get { return Path.Combine(_dataDirectory, "holidays"); }
+            get { return Path.Combine(_dataDirectory, SettingsFileName); }
         }
 
         public string LogFilePath
         {
-            get { return Path.Combine(_dataDirectory, "app.log"); }
+            get { return Path.Combine(_dataDirectory, LogFileName); }
         }
 
         public string HolidayCacheFilePath(int year)
         {
             return Path.Combine(
-                HolidayCacheDirectory,
-                year.ToString(CultureInfo.InvariantCulture) + ".json");
+                _dataDirectory,
+                "holidays-" + year.ToString(CultureInfo.InvariantCulture) + ".json");
         }
     }
 }

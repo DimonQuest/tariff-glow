@@ -11,6 +11,10 @@ namespace DeepSeekWorkTime.Tests
             WorkTimeEngineTests.Register(tests);
             SettingsTests.Register(tests);
             WindowPlacementTests.Register(tests);
+            ChinaHolidayDataTests.Register(tests);
+            HolidayJsonParserTests.Register(tests);
+            HolidayLoaderTests.Register(tests);
+            HolidayHttpTests.Register(tests);
 
             int failed = 0;
             foreach (TestCase test in tests)

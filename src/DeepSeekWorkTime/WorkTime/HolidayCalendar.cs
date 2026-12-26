@@ -35,5 +35,29 @@ namespace DeepSeekWorkTime.WorkTime
         {
             return _dates.Contains(utcDate.Date);
         }
+
+        public static HolidayCalendar Combine(IEnumerable<HolidayCalendar> calendars)
+        {
+            if (calendars == null)
+            {
+                throw new ArgumentNullException("calendars");
+            }
+
+            HashSet<DateTime> dates = new HashSet<DateTime>();
+            foreach (HolidayCalendar calendar in calendars)
+            {
+                if (calendar == null)
+                {
+                    continue;
+                }
+
+                foreach (DateTime date in calendar._dates)
+                {
+                    dates.Add(date);
+                }
+            }
+
+            return dates.Count == 0 ? EmptyCalendar : new HolidayCalendar(dates);
+        }
     }
 }
