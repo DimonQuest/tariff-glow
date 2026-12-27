@@ -2,7 +2,7 @@
 
 <img src="assets/TariffGlow.png" width="96" alt="TariffGlow icon">
 
-[Русская версия](README.md)
+[Русская версия](README.md) · [Project site](https://dimonquest.github.io/tariff-glow/)
 
 TariffGlow is a small Windows desktop widget that shows whether DeepSeek API
 pricing is currently in **Cheap time** (off-peak) or **Expensive time** (peak),

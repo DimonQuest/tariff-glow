@@ -2,7 +2,7 @@
 
 <img src="assets/TariffGlow.png" width="96" alt="TariffGlow icon">
 
-[English version](README.en.md)
+[English version](README.en.md) · [Сайт проекта](https://dimonquest.github.io/tariff-glow/ru/)
 
 TariffGlow — компактный виджет рабочего стола Windows, который показывает, идёт ли сейчас **Дешёвое время** или **Дорогое время** DeepSeek API, и сколько осталось до **Следующего переключения**. Термины проекта определены в [GLOSSARY.md](GLOSSARY.md).
 

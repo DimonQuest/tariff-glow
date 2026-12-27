@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TariffGlow — DeepSeek API pricing windows on your Windows desktop</title>
+  <meta name="description" content="TariffGlow is an unofficial open-source Windows desktop widget that shows DeepSeek API cheap and expensive pricing periods, the countdown to the next switch, and Chinese public holidays.">
+  <meta name="theme-color" content="#070b10">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://dimonquest.github.io/tariff-glow/">
+  <link rel="alternate" hreflang="en" href="https://dimonquest.github.io/tariff-glow/">
+  <link rel="alternate" hreflang="ru" href="https://dimonquest.github.io/tariff-glow/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://dimonquest.github.io/tariff-glow/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TariffGlow">
+  <meta property="og:title" content="TariffGlow — DeepSeek API pricing windows at a glance">
+  <meta property="og:description" content="A tiny open-source Windows desktop widget for DeepSeek API cheap/expensive pricing periods.">
+  <meta property="og:url" content="https://dimonquest.github.io/tariff-glow/">
+  <meta property="og:image" content="https://dimonquest.github.io/tariff-glow/assets/screenshot-dark.png">
+  <meta property="og:image:alt" content="TariffGlow widget showing Cheap time, a 15:00:00 clock and a countdown to Expensive time">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <link rel="icon" type="image/png" href="assets/TariffGlow.png">
+  <link rel="apple-touch-icon" href="assets/TariffGlow.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "TariffGlow",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Windows 10, Windows 11",
+      "softwareVersion": "1.0.0",
+      "license": "https://github.com/DimonQuest/tariff-glow/blob/main/LICENSE",
+      "url": "https://dimonquest.github.io/tariff-glow/",
+      "downloadUrl": "https://github.com/DimonQuest/tariff-glow/releases",
+      "author": { "@type": "Person", "name": "DimonQuest" },
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="./">
+        <img src="assets/TariffGlow.png" alt="" width="42" height="42">
+        <span>TariffGlow</span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#code-signing">Code signing policy</a>
+        <a href="https://github.com/DimonQuest/tariff-glow">GitHub</a>
+        <a class="nav-lang" href="ru/" lang="ru">Русский</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Open source · Windows 10/11 x64</p>
+          <h1>DeepSeek API pricing windows, at a glance.</h1>
+          <p class="lead">TariffGlow is a tiny Windows desktop widget that shows whether DeepSeek API pricing is currently <strong>cheap</strong> or <strong>expensive</strong>, counts down to the next switch, and keeps Chinese public holidays in view. No telemetry. MIT licensed.</p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/DimonQuest/tariff-glow/releases/download/v1.0.0/TariffGlow-Setup-1.0.0.exe">Download installer</a>
+            <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow/releases/download/v1.0.0/TariffGlow-1.0.0-portable.zip">Portable ZIP</a>
+            <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow/releases">All releases</a>
+          </div>
+          <div class="notice"><strong>Initial 1.0.0 build is unsigned.</strong> A signed 1.0.1 release is planned after SignPath Foundation approval. The built-in updater accepts signed releases only.</div>
+        </div>
+        <div class="art-card">
+          <img src="assets/screenshot-dark.png" width="340" height="230" alt="TariffGlow widget in the dark theme showing Cheap time, a 15:00:00 clock and a countdown to Expensive time">
+          <p class="art-caption">Dark theme · Russian UI · Windows 10/11 x64</p>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <h2>Small widget. Useful at a glance.</h2>
+        <p class="section-intro">TariffGlow stays out of your way: no dashboard, no account, no telemetry. It just answers one question and gets out of the way.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Cheap or Expensive, immediately</h3>
+            <p>Color, glow and a clear Russian badge show whether the current DeepSeek API period is cheap or expensive.</p>
+          </article>
+          <article class="card">
+            <h3>Countdown to the next switch</h3>
+            <p>See exactly how long remains until the opposite period begins, including multi-day weekends. The countdown never displays zero.</p>
+          </article>
+          <article class="card">
+            <h3>Chinese public holidays</h3>
+            <p>2026–2027 holidays are embedded. Current and next year data is refreshed from holiday-cn, cached for 24 hours and used offline.</p>
+          </article>
+          <article class="card">
+            <h3>Local time or UTC</h3>
+            <p>Use the Windows local clock by default, or tick UTC to match the DeepSeek documentation. The calculation never changes.</p>
+          </article>
+          <article class="card">
+            <h3>Autostart that stays reliable</h3>
+            <p>Autostart is off by default. It checks the executable path, rejects temporary or removable locations and shows a clear reason if Windows blocks the change.</p>
+          </article>
+          <article class="card">
+            <h3>Signed updates, single instance</h3>
+            <p>Auto-update verifies SHA-256 and a SignPath Foundation signature before applying anything. Launching again activates the existing widget.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="download">
+        <div class="split">
+          <div>
+            <h2>Download TariffGlow 1.0.0</h2>
+            <p class="section-intro">Per-user installation without administrator rights. The portable build runs from a permanent folder. Requirements: Windows 10 or Windows 11 x64 and .NET Framework 4.8.</p>
+            <div class="download-list">
+              <div class="download-item">
+                <div><strong>Installer</strong><span>TariffGlow-Setup-1.0.0.exe · per-user, no admin</span></div>
+                <a href="https://github.com/DimonQuest/tariff-glow/releases/download/v1.0.0/TariffGlow-Setup-1.0.0.exe">Download</a>
+              </div>
+              <div class="download-item">
+                <div><strong>Portable ZIP</strong><span>TariffGlow-1.0.0-portable.zip · no installer</span></div>
+                <a href="https://github.com/DimonQuest/tariff-glow/releases/download/v1.0.0/TariffGlow-1.0.0-portable.zip">Download</a>
+              </div>
+              <div class="download-item">
+                <div><strong>Checksums and manifest</strong><span>SHA256SUMS.txt · latest.json</span></div>
+                <a href="https://github.com/DimonQuest/tariff-glow/releases/tag/v1.0.0">View release</a>
+              </div>
+            </div>
+          </div>
+          <aside class="policy">
+            <h2 style="font-size:1.35rem;margin-bottom:10px;">Before you install</h2>
+            <p style="margin-top:0;color:var(--muted);">The first public build is intentionally unsigned while the SignPath Foundation application is being reviewed. Windows may show an “Unknown publisher” SmartScreen warning.</p>
+            <p class="fineprint" style="margin-bottom:0;">1.0.0 will be able to update to a newer signed release through the built-in updater. Auto-update never installs an unsigned update.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section" id="code-signing">
+        <h2>Code signing policy</h2>
+        <div class="policy">
+          <blockquote>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</blockquote>
+          <ul>
+            <li>Authors, committers and reviewers: <strong>DimonQuest</strong>.</li>
+            <li>Approvers: <strong>DimonQuest</strong>. Every signing request is approved manually.</li>
+            <li><a href="https://github.com/DimonQuest/tariff-glow/blob/main/CODE_SIGNING.md">Read the full code signing policy</a>.</li>
+            <li><a href="https://github.com/DimonQuest/tariff-glow/blob/main/PRIVACY.md">Privacy policy</a>: no telemetry; network access is limited to holiday data and update checks/downloads.</li>
+          </ul>
+          <p class="fineprint" style="margin-bottom:0;">Release 1.0.0 is unsigned. Signed releases start with 1.0.1 after SignPath Foundation approval. The source code is distributed under the MIT License.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Open source, documented, local-first</h2>
+        <p class="section-intro">The source, release notes, architecture decisions and issue tracker are public. The app has no telemetry and does not ask for an account.</p>
+        <div class="actions" style="margin-top:0;">
+          <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow">GitHub repository</a>
+          <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow/blob/main/README.en.md">README</a>
+          <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow/issues">Issues</a>
+          <a class="btn btn-ghost" href="https://github.com/DimonQuest/tariff-glow/blob/main/LICENSE">MIT License</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <span>TariffGlow — unofficial project, not affiliated with DeepSeek.</span>
+        <span class="footer-links">
+          <a href="https://github.com/DimonQuest/tariff-glow">GitHub</a>
+          <a href="https://github.com/DimonQuest/tariff-glow/releases">Releases</a>
+          <a href="ru/">Русский</a>
+        </span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
