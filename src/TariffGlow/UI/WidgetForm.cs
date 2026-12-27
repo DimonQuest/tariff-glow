@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using TariffGlow.Infrastructure;
 using TariffGlow.Settings;
+using TariffGlow.Updates;
 using TariffGlow.WorkTime;
 
 namespace TariffGlow.UI
@@ -18,6 +19,8 @@ namespace TariffGlow.UI
         private readonly Timer _timer;
         private readonly HolidayLoader _holidayLoader;
         private readonly HolidayRefreshScheduler _holidayScheduler;
+        private readonly UpdateService _updateService;
+        private readonly UpdateScheduler _updateScheduler;
         private readonly SettingsStore _settingsStore;
         private readonly WidgetSettings _settings;
         private readonly AutostartService _autostart;
@@ -28,6 +31,8 @@ namespace TariffGlow.UI
         private Bitmap _paintSurface;
         private bool _autostartEnabled;
         private WidgetControl _hoveredControl;
+        private UpdateCandidate _availableUpdate;
+        private bool _updateBusy;
 
         public WidgetForm()
             : this(new AppPaths())
@@ -57,6 +62,18 @@ namespace TariffGlow.UI
             _holidayScheduler = new HolidayRefreshScheduler(
                 _holidayLoader,
                 OnHolidaysRefreshed,
+                AppLog.Write);
+            _updateService = new UpdateService(
+                UpdateService.DefaultManifestUrl,
+                typeof(WidgetForm).Assembly.GetName().Version,
+                UpdateInstallation.Detect(Application.ExecutablePath),
+                UpdateHttp.GetString,
+                UpdateHttp.Download,
+                AuthenticodeSignatureVerifier.Verify,
+                paths.UpdatesDirectory);
+            _updateScheduler = new UpdateScheduler(
+                _updateService.Check,
+                OnUpdateChecked,
                 AppLog.Write);
             _renderer = new WidgetRenderer(1f);
             _toolTip = new ToolTip();
@@ -121,6 +138,7 @@ namespace TariffGlow.UI
             ScheduleNextTick();
             _timer.Start();
             _holidayScheduler.Start();
+            _updateScheduler.Start();
             PaintLayeredWindow();
         }
 
@@ -183,7 +201,8 @@ namespace TariffGlow.UI
                         _settings.UseUtc,
                         _settings.Theme,
                         _autostartEnabled,
-                        _hoveredControl));
+                        _hoveredControl,
+                        GetUpdateNoticeText()));
             }
 
             IntPtr screenDc = NativeMethods.GetDC(IntPtr.Zero);
@@ -305,7 +324,11 @@ namespace TariffGlow.UI
             base.OnMouseDown(e);
 
             if (e.Button == MouseButtons.Left &&
-                !WidgetLayout.IsOverControl(_renderer.Scale, e.X, e.Y))
+                !WidgetLayout.IsOverControl(
+                    _renderer.Scale,
+                    e.X,
+                    e.Y,
+                    _availableUpdate != null))
             {
                 NativeMethods.ReleaseCapture();
                 NativeMethods.SendMessage(
@@ -337,7 +360,11 @@ namespace TariffGlow.UI
                 return;
             }
 
-            switch (WidgetLayout.HitTest(_renderer.Scale, e.X, e.Y))
+            switch (WidgetLayout.HitTest(
+                _renderer.Scale,
+                e.X,
+                e.Y,
+                _availableUpdate != null))
             {
                 case WidgetControl.Close:
                     Close();
@@ -350,6 +377,9 @@ namespace TariffGlow.UI
                     break;
                 case WidgetControl.Autostart:
                     ToggleAutostart();
+                    break;
+                case WidgetControl.Update:
+                    BeginUpdate();
                     break;
             }
         }
@@ -401,6 +431,11 @@ namespace TariffGlow.UI
                     _holidayScheduler.Dispose();
                 }
 
+                if (_updateScheduler != null)
+                {
+                    _updateScheduler.Dispose();
+                }
+
                 if (_renderer != null)
                 {
                     _renderer.Dispose();
@@ -448,6 +483,131 @@ namespace TariffGlow.UI
             catch (InvalidOperationException)
             {
             }
+        }
+
+        private string GetUpdateNoticeText()
+        {
+            if (_availableUpdate == null)
+            {
+                return null;
+            }
+
+            return _updateBusy
+                ? "Загрузка обновления…"
+                : "Обновление " + _availableUpdate.VersionText;
+        }
+
+        private void OnUpdateChecked(UpdateCandidate candidate)
+        {
+            RunOnUi(delegate
+            {
+                if (_updateBusy)
+                {
+                    return;
+                }
+
+                _availableUpdate = candidate;
+                UpdateHoverSafe();
+                PaintLayeredWindow();
+            });
+        }
+
+        private void BeginUpdate()
+        {
+            if (_availableUpdate == null || _updateBusy)
+            {
+                return;
+            }
+
+            UpdateCandidate candidate = _availableUpdate;
+            string text =
+                "Доступна версия " + candidate.VersionText + "." +
+                Environment.NewLine + Environment.NewLine +
+                "Обновить сейчас? Приложение закроется, загрузит обновление " +
+                "и перезапустится.";
+
+            DialogResult answer = MessageBox.Show(
+                this,
+                text,
+                WindowTitle,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+
+            _updateBusy = true;
+            PaintLayeredWindow();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                DownloadAndApply(candidate);
+            });
+        }
+
+        private void DownloadAndApply(UpdateCandidate candidate)
+        {
+            try
+            {
+                string sourcePath = _updateService.DownloadAndVerify(candidate);
+                UpdateApplier.Start(
+                    candidate,
+                    sourcePath,
+                    _updateService.Mode,
+                    Application.ExecutablePath,
+                    _paths.UpdatesDirectory,
+                    AppLog.Write);
+
+                RunOnUi(delegate
+                {
+                    Close();
+                });
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("Не удалось обновить TariffGlow", exception);
+                RunOnUi(delegate
+                {
+                    _updateBusy = false;
+                    PaintLayeredWindow();
+                    MessageBox.Show(
+                        this,
+                        "Не удалось обновить TariffGlow: " + exception.Message +
+                        Environment.NewLine + Environment.NewLine +
+                        "Подробности: " + _paths.LogFilePath,
+                        WindowTitle,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                });
+            }
+        }
+
+        private void RunOnUi(Action action)
+        {
+            try
+            {
+                if (IsDisposed || !IsHandleCreated)
+                {
+                    return;
+                }
+
+                BeginInvoke(action);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private void UpdateHoverSafe()
+        {
+            if (!IsHandleCreated)
+            {
+                return;
+            }
+
+            Point client = PointToClient(Cursor.Position);
+            UpdateHover(client.X, client.Y);
         }
 
         private void UpdateState()
@@ -657,7 +817,11 @@ namespace TariffGlow.UI
 
         private void UpdateHover(int x, int y)
         {
-            WidgetControl hovered = WidgetLayout.HitTest(_renderer.Scale, x, y);
+            WidgetControl hovered = WidgetLayout.HitTest(
+                _renderer.Scale,
+                x,
+                y,
+                _availableUpdate != null);
             bool themeHoverChanged =
                 (_hoveredControl == WidgetControl.Theme) != (hovered == WidgetControl.Theme);
             bool changed = _hoveredControl != hovered;

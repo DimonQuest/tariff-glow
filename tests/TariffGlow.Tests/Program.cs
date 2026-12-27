@@ -19,6 +19,7 @@ namespace TariffGlow.Tests
             AutostartTests.Register(tests);
             AutostartPathTests.Register(tests);
             SingleInstanceTests.Register(tests);
+            UpdateTests.Register(tests);
 
             int failed = 0;
             foreach (TestCase test in tests)

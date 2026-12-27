@@ -13,7 +13,8 @@ namespace TariffGlow.UI
         Close,
         Theme,
         Utc,
-        Autostart
+        Autostart,
+        Update
     }
 
     /// <summary>
@@ -68,6 +69,11 @@ namespace TariffGlow.UI
         private const float AutostartCheckboxLeft = 150f;
         private const float AutostartLabelWidth = 100f;
 
+        private const float UpdateNoticeLeft = 70f;
+        private const float UpdateNoticeTop = 208f;
+        private const float UpdateNoticeWidth = 200f;
+        private const float UpdateNoticeHeight = 18f;
+
         public static Size ScaledSize(float scale)
         {
             return new Size(
@@ -104,9 +110,26 @@ namespace TariffGlow.UI
         }
 
         /// <summary>
+        /// Полоса уведомления об обновлении в нижней части окна. Она
+        /// показывается только при наличии новой версии.
+        /// </summary>
+        public static RectangleF UpdateNoticeBounds(float scale)
+        {
+            return new RectangleF(
+                UpdateNoticeLeft * scale,
+                UpdateNoticeTop * scale,
+                UpdateNoticeWidth * scale,
+                UpdateNoticeHeight * scale);
+        }
+
+        /// <summary>
         /// Единый хит-тест всех интерактивных областей окна.
         /// </summary>
-        public static WidgetControl HitTest(float scale, int x, int y)
+        public static WidgetControl HitTest(
+            float scale,
+            int x,
+            int y,
+            bool updateVisible = false)
         {
             if (CloseButtonBounds(scale).Contains(x, y))
             {
@@ -128,6 +151,11 @@ namespace TariffGlow.UI
                 return WidgetControl.Autostart;
             }
 
+            if (updateVisible && UpdateNoticeBounds(scale).Contains(x, y))
+            {
+                return WidgetControl.Update;
+            }
+
             return WidgetControl.None;
         }
 
@@ -135,9 +163,13 @@ namespace TariffGlow.UI
         /// Элементы управления, клик по которым не должен начинать
         /// перетаскивание окна за фон.
         /// </summary>
-        public static bool IsOverControl(float scale, int x, int y)
+        public static bool IsOverControl(
+            float scale,
+            int x,
+            int y,
+            bool updateVisible = false)
         {
-            return HitTest(scale, x, y) != WidgetControl.None;
+            return HitTest(scale, x, y, updateVisible) != WidgetControl.None;
         }
 
         private static CheckboxLayout CreateCheckbox(float scale, float left, float labelWidth)

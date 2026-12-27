@@ -49,6 +49,9 @@ in [GLOSSARY.md](GLOSSARY.md) (Russian).
   previous state.
 - Single instance: launching again activates the existing widget instead of
   opening a second window.
+- Auto-update: background GitHub Releases check at startup and once a day, an
+  “Update X.Y.Z” notice, user confirmation, SHA-256 and SignPath Foundation
+  Authenticode verification, installation and restart.
 - Theme, UTC mode and window position are stored in
   `%LOCALAPPDATA%\TariffGlow\settings.json`.
 - Russian UI and Per-Monitor V2 DPI scaling.
@@ -116,6 +119,13 @@ skip a repeated build when `dist\TariffGlow.exe` is already present.
 The CI workflow in `.github/workflows/ci.yml` installs Inno Setup, runs tests,
 builds both packages and uploads them as artifacts.
 
+Publishing is done through GitHub Actions → **Release** → **Run workflow** on
+`main` with a version without `v` (for example `1.0.0`). The workflow builds and
+tests the app, signs the exe and installer through SignPath, verifies both
+signatures and the installer, creates `latest.json`, `SHA256SUMS.txt`, a tag and
+a GitHub Release. Configure SignPath and the GitHub variables according to
+[signpath/README.md](signpath/README.md).
+
 ## Tests
 
 `build.cmd` and `package.ps1` run the tests automatically. To run them manually:
@@ -128,7 +138,9 @@ Tests are deterministic: they do not touch the real system clock, network,
 registry or WinForms. Through public seams they cover pricing boundaries,
 weekends, Chinese public holidays, cross-year switching, countdown formatting,
 UTC/local display, holiday parsing and caching, settings, window placement,
-themes, autostart results, stable-path checks and single-instance behavior.
+themes, autostart results, stable-path checks, update versions, `latest.json`
+parsing, asset selection, SHA-256, signature results, helper plans, update
+notice hit testing and single-instance behavior.
 
 Real HTTPS downloads, WinForms rendering, dragging, z-order, real themes, real
 registry writes, the installer, shortcuts and error dialogs are verified manually
@@ -161,6 +173,30 @@ reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "TariffGlow"
 
 Uninstalling the installed version removes the `TariffGlow` value from `Run`.
 
+## Auto-update
+
+TariffGlow checks GitHub Releases in the background at startup and once a day:
+
+- the source is `latest.json` from the latest stable release;
+- if the manifest version is newer than the installed version, an
+  “Обновление X.Y.Z” strip appears at the bottom of the widget;
+- clicking it opens a confirmation; nothing is downloaded without confirmation;
+- after confirmation it downloads the installer for an installed build or
+  `TariffGlow.exe` for a portable build;
+- the file is verified against the SHA-256 in `latest.json` and an Authenticode
+  signature through `WinVerifyTrust`; the certificate must belong to SignPath
+  Foundation;
+- an installed build runs the signed installer silently; a portable build
+  replaces `TariffGlow.exe` with a backup;
+- a helper copy of the app waits for the main process to exit, verifies the file
+  again, applies the update and starts the new version;
+- on failure an error is shown and the app starts again; settings and data are
+  preserved.
+
+Unsigned builds or builds without a matching `latest.json` are not updated.
+Before the first signed release, checks may log a 404 in `app.log`, but no
+notice appears. See [ADR 0005](docs/adr/0005-auto-update.md).
+
 ## User data
 
 All user data is stored under `%LOCALAPPDATA%\TariffGlow`:
@@ -169,7 +205,8 @@ All user data is stored under `%LOCALAPPDATA%\TariffGlow`:
 | --- | --- |
 | `settings.json` | Theme, UTC mode and saved window position (`left`, `top`). |
 | `holidays-YYYY.json` | Cache of Chinese public holidays for a year; fresh for 24 hours. |
-| `app.log` | Holiday download/parsing errors, autostart registry errors and diagnostic events. |
+| `updates/` | Downloaded update files, helper copies and update plans. |
+| `app.log` | Holiday download/parsing errors, autostart registry errors, update errors and diagnostic events. |
 
 No files are created next to the `.exe`. A missing or damaged `settings.json`
 falls back to defaults (dark theme, local time, default position). Autostart is
@@ -216,24 +253,23 @@ changes the intervals, the code must be updated.
 ## Privacy and signing
 
 TariffGlow collects no telemetry and does not upload logs. Network access is
-used only for holiday data and (after stage 2) update checks on GitHub Releases.
-See [PRIVACY.md](PRIVACY.md).
+used for holiday data, GitHub Releases update checks and downloads of a confirmed
+update. See [PRIVACY.md](PRIVACY.md).
 
-The code signing policy is in [CODE_SIGNING.md](CODE_SIGNING.md). The public 1.0.0
-release is planned to be signed for free through SignPath Foundation in GitHub
-Actions; until SignPath approves the project, builds are unsigned.
+The code signing policy is in [CODE_SIGNING.md](CODE_SIGNING.md). The 1.0.0
+release is signed for free through SignPath Foundation in GitHub Actions; until
+SignPath approves the project, builds are unsigned and the updater rejects them.
 
 ## Status and limitations
 
-This is **stage 1**: working build, installer, single-instance, fixed autostart,
-tests and CI. **Stage 2** adds the public repository, SignPath signing,
-auto-update and the 1.0.0 release.
+The repository is public, CI builds and verifies the installer, and auto-update
+is implemented and tested. SignPath signing and the 1.0.0 release are being
+configured.
 
 Out of scope for the current version:
 
 - notifications, sound or animations on the **Next switch**;
 - system tray icon and minimizing to tray;
-- automatic updates until stage 2 is complete;
 - prices, balance, token usage or other DeepSeek API data;
 - downloading the pricing schedule from the internet;
 - editing the holiday list or configuring a custom proxy in the UI;
@@ -249,16 +285,20 @@ Out of scope for the current version:
 ```text
 src/TariffGlow/WorkTime/        pure state engine and holiday loader
 src/TariffGlow/Infrastructure/  data paths, log, autostart, single-instance
+src/TariffGlow/Updates/         update checks, verification and helper
 src/TariffGlow/Settings/        settings model and store
 src/TariffGlow/UI/              WinForms window, custom drawing, themes, geometry
-src/TariffGlow/Program.cs       entry point
+src/TariffGlow/Program.cs       entry point and update helper mode
 tests/TariffGlow.Tests/         console test runner and holiday fixtures
 assets/                         application icon
 tools/IconGenerator.cs          icon generator
 installer/TariffGlow.iss        Inno Setup script
 docs/adr/                       architecture decision records
+scripts/                        latest.json and checksum generation
+signpath/                       SignPath artifact configurations and guide
 build.cmd / build.ps1           application and test build
 package.ps1 / package.cmd       installer and portable ZIP build
+.github/workflows/release.yml   SignPath signing and release publishing
 ```
 
 Architecture decisions:
@@ -266,7 +306,8 @@ Architecture decisions:
 - [ADR 0001: native WinForms on .NET Framework 4.8](docs/adr/0001-native-winforms.md);
 - [ADR 0002: China holiday data source](docs/adr/0002-china-holiday-source.md);
 - [ADR 0003: public distribution, signing and auto-update](docs/adr/0003-public-distribution.md);
-- [ADR 0004: the TariffGlow product name](docs/adr/0004-product-name.md).
+- [ADR 0004: the TariffGlow product name](docs/adr/0004-product-name.md);
+- [ADR 0005: auto-update through latest.json and a helper](docs/adr/0005-auto-update.md).
 
 ## License
 

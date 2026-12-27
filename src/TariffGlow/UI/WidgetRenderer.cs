@@ -16,19 +16,22 @@ namespace TariffGlow.UI
         public WidgetTheme Theme { get; private set; }
         public bool AutostartEnabled { get; private set; }
         public WidgetControl Hovered { get; private set; }
+        public string UpdateNoticeText { get; private set; }
 
         public WidgetViewState(
             WorkTimeState time,
             bool useUtc,
             WidgetTheme theme,
             bool autostartEnabled,
-            WidgetControl hovered)
+            WidgetControl hovered,
+            string updateNoticeText)
         {
             Time = time;
             UseUtc = useUtc;
             Theme = theme;
             AutostartEnabled = autostartEnabled;
             Hovered = hovered;
+            UpdateNoticeText = updateNoticeText;
         }
     }
 
@@ -45,6 +48,7 @@ namespace TariffGlow.UI
         private Font _smallFont;
         private Font _countdownValueFont;
         private Font _themeIconFont;
+        private Font _updateFont;
 
         public WidgetRenderer(float scale)
         {
@@ -70,6 +74,7 @@ namespace TariffGlow.UI
             _smallFont = CreateFont("Segoe UI", 13.5f, FontStyle.Regular);
             _countdownValueFont = CreateFont("Segoe UI", 18f, FontStyle.Bold);
             _themeIconFont = CreateFont("Segoe UI Symbol", 16.5f, FontStyle.Regular);
+            _updateFont = CreateFont("Segoe UI", 11.5f, FontStyle.Regular);
         }
 
         public void Paint(Graphics graphics, Size size, WidgetViewState view)
@@ -95,6 +100,14 @@ namespace TariffGlow.UI
                 view.Hovered == WidgetControl.Autostart,
                 palette);
             DrawCountdown(graphics, state, size, palette);
+            if (!string.IsNullOrEmpty(view.UpdateNoticeText))
+            {
+                DrawUpdateNotice(
+                    graphics,
+                    view.UpdateNoticeText,
+                    view.Hovered == WidgetControl.Update,
+                    palette);
+            }
             DrawThemeButton(graphics, view.Theme, view.Hovered == WidgetControl.Theme, palette);
             DrawCloseButton(graphics, view.Hovered == WidgetControl.Close, palette);
         }
@@ -116,6 +129,7 @@ namespace TariffGlow.UI
             DisposeFont(ref _smallFont);
             DisposeFont(ref _countdownValueFont);
             DisposeFont(ref _themeIconFont);
+            DisposeFont(ref _updateFont);
         }
 
         private static void DisposeFont(ref Font font)
@@ -329,6 +343,40 @@ namespace TariffGlow.UI
                     graphics.DrawString(state.CountdownLabel, _smallFont, labelBrush, labelRect, drawFormat);
                     graphics.DrawString(state.CountdownText, _countdownValueFont, valueBrush, valueRect, drawFormat);
                 }
+            }
+        }
+
+        private void DrawUpdateNotice(
+            Graphics graphics,
+            string text,
+            bool hover,
+            WidgetThemePalette palette)
+        {
+            float s = _scale;
+            RectangleF bounds = WidgetLayout.UpdateNoticeBounds(s);
+            Color fill = Blend(
+                palette.OpaqueBackground,
+                palette.PrimaryText,
+                hover ? 32 : 16);
+            Color border = Blend(
+                palette.OpaqueBackground,
+                palette.PrimaryText,
+                hover ? 110 : 70);
+            Color textColor = hover ? palette.PrimaryText : palette.MutedText;
+
+            using (GraphicsPath path = CreateRoundedRectangle(bounds, bounds.Height / 2f))
+            using (SolidBrush fillBrush = new SolidBrush(fill))
+            using (Pen borderPen = new Pen(border, Math.Max(1f, 1f * s)))
+            {
+                graphics.FillPath(fillBrush, path);
+                borderPen.LineJoin = LineJoin.Round;
+                graphics.DrawPath(borderPen, path);
+            }
+
+            using (StringFormat format = CreateFormat(StringAlignment.Center))
+            using (SolidBrush brush = new SolidBrush(textColor))
+            {
+                graphics.DrawString(text, _updateFont, brush, bounds, format);
             }
         }
 

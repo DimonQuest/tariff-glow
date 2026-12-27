@@ -46,6 +46,11 @@ namespace TariffGlow.Infrastructure
             get { return Path.Combine(_dataDirectory, LogFileName); }
         }
 
+        public string UpdatesDirectory
+        {
+            get { return Path.Combine(_dataDirectory, "updates"); }
+        }
+
         public string HolidayCacheFilePath(int year)
         {
             return Path.Combine(

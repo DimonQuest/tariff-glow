@@ -21,6 +21,7 @@ $sourceRoot = Join-Path $root 'src\TariffGlow'
 $workTimeRoot = Join-Path $sourceRoot 'WorkTime'
 $settingsRoot = Join-Path $sourceRoot 'Settings'
 $infrastructureRoot = Join-Path $sourceRoot 'Infrastructure'
+$updatesRoot = Join-Path $sourceRoot 'Updates'
 # Чистые (без WinForms) файлы UI живут в отдельной папке и целиком попадают в тесты.
 $uiCoreRoot = Join-Path $sourceRoot 'UI\Core'
 $testsRoot = Join-Path $root 'tests\TariffGlow.Tests'
@@ -46,12 +47,13 @@ $testSources = @()
 $testSources += Get-ChildItem -LiteralPath $workTimeRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $settingsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $infrastructureRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
+$testSources += Get-ChildItem -LiteralPath $updatesRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $uiCoreRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 $testSources += Get-ChildItem -LiteralPath $testsRoot -Filter '*.cs' | ForEach-Object { $_.FullName }
 
 Write-Host 'Компиляция тестов...'
 & $csc @compilerArgs '/target:exe' `
-    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Runtime.Serialization.dll' `
+    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Runtime.Serialization.dll' '/r:System.Security.dll' `
     ("/out:" + $testExe) @testSources
 if ($LASTEXITCODE -ne 0) {
     throw 'Не удалось скомпилировать тесты.'
@@ -78,6 +80,7 @@ $appCompilerArgs += '/r:System.Core.dll'
 $appCompilerArgs += '/r:System.Drawing.dll'
 $appCompilerArgs += '/r:System.Windows.Forms.dll'
 $appCompilerArgs += '/r:System.Runtime.Serialization.dll'
+$appCompilerArgs += '/r:System.Security.dll'
 $appCompilerArgs += ("/out:" + $appExe)
 $appCompilerArgs += $appSources
 & $csc @appCompilerArgs

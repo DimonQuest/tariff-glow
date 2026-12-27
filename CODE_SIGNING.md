@@ -16,6 +16,17 @@ Only artifacts built from the public repository at
 https://github.com/DimonQuest/tariff-glow from a reviewed release commit are
 eligible for signing.
 
+## Update verification
+
+TariffGlow's built-in updater accepts an update only when:
+
+- its SHA-256 matches the `latest.json` manifest from the latest GitHub Release;
+- Windows `WinVerifyTrust` reports a valid Authenticode signature; and
+- the signing certificate subject is `SIGNPATH FOUNDATION`.
+
+The updater never applies unsigned or self-signed builds. A failed verification
+is shown to the user and logged locally.
+
 ## Verification
 
 On Windows you can inspect an artifact's signature with:

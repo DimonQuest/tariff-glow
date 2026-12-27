@@ -1,0 +1,235 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without v, for example 1.0.0'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: tariffglow-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release request
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:RELEASE_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'Version must have three numeric parts.'
+          }
+          if ($env:GITHUB_REF -ne 'refs/heads/main') {
+            throw 'Release must be dispatched from main.'
+          }
+
+          $assemblyInfo = Get-Content -LiteralPath 'src\TariffGlow\Properties\AssemblyInfo.cs' -Raw
+          if ($assemblyInfo -notmatch ('AssemblyVersion\("' + [regex]::Escape($version) + '\.0"\)')) {
+            throw 'AssemblyVersion.cs does not match the requested release version.'
+          }
+          if (-not (Test-Path -LiteralPath ('docs\release-notes-' + $version + '.md'))) {
+            throw ('Release notes file is missing for version ' + $version + '.')
+          }
+
+          $tag = 'v' + $version
+          if (git tag --list $tag) {
+            throw ('Tag ' + $tag + ' already exists locally.')
+          }
+          $remoteTag = git ls-remote --tags origin ('refs/tags/' + $tag)
+          if ($remoteTag) {
+            throw ('Tag ' + $tag + ' already exists on origin.')
+          }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build and test
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -NoShortcut
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage executable for signing
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path 'sign-input-exe' | Out-Null
+          Copy-Item -LiteralPath 'dist\TariffGlow.exe' -Destination 'sign-input-exe\TariffGlow.exe' -Force
+
+      - name: Upload executable for signing
+        id: upload-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-tariffglow-exe
+          path: sign-input-exe\TariffGlow.exe
+          if-no-files-found: error
+
+      - name: Sign executable with SignPath
+        id: sign-exe
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_EXE }}
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: sign-output-exe
+
+      - name: Install signed executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Find-SignedFile {
+            param([string]$Root, [string]$Name)
+            if (-not (Test-Path -LiteralPath $Root)) { return $null }
+            $file = Get-ChildItem -LiteralPath $Root -Recurse -File -Filter $Name -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if ($file) { return $file }
+            $archives = Get-ChildItem -LiteralPath $Root -Recurse -File -Filter '*.zip' -ErrorAction SilentlyContinue
+            foreach ($archive in $archives) {
+              $destination = Join-Path $Root 'unpacked'
+              Expand-Archive -LiteralPath $archive.FullName -DestinationPath $destination -Force
+              $file = Get-ChildItem -LiteralPath $destination -Recurse -File -Filter $Name -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($file) { return $file }
+            }
+            return $null
+          }
+
+          $signed = Find-SignedFile -Root 'sign-output-exe' -Name 'TariffGlow.exe'
+          if (-not $signed) { throw 'Signed TariffGlow.exe was not found.' }
+          Copy-Item -LiteralPath $signed.FullName -Destination 'dist\TariffGlow.exe' -Force
+
+          $signature = Get-AuthenticodeSignature -LiteralPath 'dist\TariffGlow.exe'
+          if ($signature.Status -ne 'Valid') {
+            throw ('Signature check failed: ' + $signature.Status + ' ' + $signature.StatusMessage)
+          }
+          if ($signature.SignerCertificate.Subject -notmatch 'SIGNPATH FOUNDATION') {
+            throw 'The executable was not signed by SignPath Foundation.'
+          }
+
+      - name: Package installer and portable ZIP
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package.ps1 -SkipBuild
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage installer for signing
+        shell: pwsh
+        run: |
+          $setup = 'dist\TariffGlow-Setup-' + $env:RELEASE_VERSION + '.exe'
+          if (-not (Test-Path -LiteralPath $setup)) { throw ('Installer not found: ' + $setup) }
+          New-Item -ItemType Directory -Force -Path 'sign-input-setup' | Out-Null
+          Copy-Item -LiteralPath $setup -Destination 'sign-input-setup\TariffGlow-Setup.exe' -Force
+
+      - name: Upload installer for signing
+        id: upload-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-tariffglow-setup
+          path: sign-input-setup\TariffGlow-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign installer with SignPath
+        id: sign-setup
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIG_SETUP }}
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: sign-output-setup
+
+      - name: Install signed installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Find-SignedFile {
+            param([string]$Root, [string]$Name)
+            if (-not (Test-Path -LiteralPath $Root)) { return $null }
+            $file = Get-ChildItem -LiteralPath $Root -Recurse -File -Filter $Name -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+            if ($file) { return $file }
+            $archives = Get-ChildItem -LiteralPath $Root -Recurse -File -Filter '*.zip' -ErrorAction SilentlyContinue
+            foreach ($archive in $archives) {
+              $destination = Join-Path $Root 'unpacked'
+              Expand-Archive -LiteralPath $archive.FullName -DestinationPath $destination -Force
+              $file = Get-ChildItem -LiteralPath $destination -Recurse -File -Filter $Name -ErrorAction SilentlyContinue |
+                Select-Object -First 1
+              if ($file) { return $file }
+            }
+            return $null
+          }
+
+          $signed = Find-SignedFile -Root 'sign-output-setup' -Name 'TariffGlow-Setup.exe'
+          if (-not $signed) { throw 'Signed TariffGlow-Setup.exe was not found.' }
+          $destination = 'dist\TariffGlow-Setup-' + $env:RELEASE_VERSION + '.exe'
+          Copy-Item -LiteralPath $signed.FullName -Destination $destination -Force
+
+          $signature = Get-AuthenticodeSignature -LiteralPath $destination
+          if ($signature.Status -ne 'Valid') {
+            throw ('Signature check failed: ' + $signature.Status + ' ' + $signature.StatusMessage)
+          }
+          if ($signature.SignerCertificate.Subject -notmatch 'SIGNPATH FOUNDATION') {
+            throw 'The installer was not signed by SignPath Foundation.'
+          }
+
+      - name: Smoke-test signed installer
+        shell: pwsh
+        run: ./tests/test-installer.ps1
+
+      - name: Generate update manifest and checksums
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\generate-release-manifest.ps1 -Version $env:RELEASE_VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content -LiteralPath 'dist\latest.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $env:RELEASE_VERSION) { throw 'Manifest version mismatch.' }
+          if ($manifest.installer.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Installer SHA-256 is missing.' }
+          if ($manifest.portable.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Portable SHA-256 is missing.' }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v' + $env:RELEASE_VERSION
+          $assets = @(
+            'dist\TariffGlow.exe',
+            ('dist\TariffGlow-Setup-' + $env:RELEASE_VERSION + '.exe'),
+            ('dist\TariffGlow-' + $env:RELEASE_VERSION + '-portable.zip'),
+            'dist\latest.json',
+            'dist\SHA256SUMS.txt'
+          )
+          & gh release create $tag --target $env:GITHUB_SHA --title ('TariffGlow ' + $env:RELEASE_VERSION) --notes-file ('docs\release-notes-' + $env:RELEASE_VERSION + '.md') @assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
