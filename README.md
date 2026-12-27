@@ -76,7 +76,7 @@ dist\TariffGlow-Setup-<версия>.exe
 
 CI-сборка описана в `.github/workflows/ci.yml`: установка Inno Setup, тесты, упаковка и публикация артефактов.
 
-Публикация релиза выполняется через GitHub Actions → **Release** → **Run workflow** (ветка `main`, версия без `v`, например `1.0.0`). Workflow собирает и тестирует приложение, подписывает exe и установщик через SignPath, проверяет подписи и установщик, создаёт `latest.json`, `SHA256SUMS.txt`, тег и GitHub Release. Требуется настроить SignPath и GitHub variables по инструкции [signpath/README.md](signpath/README.md).
+Публикация релиза выполняется через GitHub Actions → **Release** → **Run workflow** (ветка `main`, версия без `v`, например `1.0.0`). Workflow собирает и тестирует приложение, подписывает exe и установщик через SignPath, проверяет подписи и установщик, создаёт `latest.json`, `SHA256SUMS.txt`, тег и GitHub Release. Требуется настроить SignPath и GitHub variables по инструкции [signpath/README.md](signpath/README.md); там же есть интерактивный помощник `signpath/setup-wizard.ps1`.
 
 ## Тесты
 

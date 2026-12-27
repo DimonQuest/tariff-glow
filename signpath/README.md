@@ -6,6 +6,22 @@ Actions доступ к подписи.
 
 Публичный репозиторий: <https://github.com/DimonQuest/tariff-glow>.
 
+## Быстрый путь
+
+Для однократной настройки из корня репозитория можно запустить интерактивный
+wizard. Он откроет нужные страницы, спросит slug’и и Organization ID, скрыто
+примет API token и сам запишет GitHub actions secret и repository variables.
+Перед запуском убедись, что SignPath GitHub App установлен и проект/политика
+созданы (шаги 1–3 ниже); wizard подскажет, что сделать.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\signpath\setup-wizard.ps1
+```
+
+Wizard меняет только GitHub secret `SIGNPATH_API_TOKEN` и пять variables.
+Токен не сохраняется в файлы. Запуск Release workflow он предложит отдельным
+подтверждением.
+
 ## 1. Организация и проект
 
 1. Войди в <https://app.signpath.io/> под GitHub-аккаунтом `DimonQuest`.

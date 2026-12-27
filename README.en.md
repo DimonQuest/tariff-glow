@@ -124,7 +124,8 @@ Publishing is done through GitHub Actions → **Release** → **Run workflow** o
 tests the app, signs the exe and installer through SignPath, verifies both
 signatures and the installer, creates `latest.json`, `SHA256SUMS.txt`, a tag and
 a GitHub Release. Configure SignPath and the GitHub variables according to
-[signpath/README.md](signpath/README.md).
+[signpath/README.md](signpath/README.md); it also includes the interactive
+`signpath/setup-wizard.ps1` helper.
 
 ## Tests
 
