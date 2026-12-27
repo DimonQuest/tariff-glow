@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using TariffGlow.Infrastructure;
 
 namespace TariffGlow.Updates
@@ -92,6 +93,7 @@ namespace TariffGlow.Updates
                 updatesDirectory,
                 "TariffGlow-updater-" + candidate.VersionText + ".exe");
             File.Copy(currentExecutablePath, helperPath, true);
+            RemoveZoneIdentifier(helperPath);
 
             UpdatePlan plan = new UpdatePlan();
             plan.Mode = mode == UpdateMode.Installed ? "installer" : "portable";
@@ -108,7 +110,8 @@ namespace TariffGlow.Updates
 
             ProcessStartInfo startInfo = new ProcessStartInfo();
             startInfo.FileName = helperPath;
-            startInfo.Arguments = ApplySwitch + " \"" + planPath + "\"";
+            startInfo.Arguments = ApplySwitch + " \"" + planPath + "\" \"" +
+                plan.TargetPath + "\"";
             startInfo.UseShellExecute = false;
             startInfo.CreateNoWindow = true;
             startInfo.WorkingDirectory = updatesDirectory;
@@ -125,11 +128,12 @@ namespace TariffGlow.Updates
 
         public static UpdateApplyResult Run(string[] args, Action<string> log)
         {
-            if (!IsApplyCommand(args) || args.Length != 2)
+            if (!IsApplyCommand(args) || (args.Length != 2 && args.Length != 3))
             {
                 return UpdateApplyResult.Fail("Некорректная команда применения обновления.", null);
             }
 
+            string fallbackTarget = args.Length == 3 ? args[2] : null;
             UpdatePlan plan;
             try
             {
@@ -139,15 +143,19 @@ namespace TariffGlow.Updates
             {
                 return UpdateApplyResult.Fail(
                     "Не удалось прочитать план обновления: " + exception.Message,
-                    null);
+                    fallbackTarget);
             }
 
             if (plan == null)
             {
-                return UpdateApplyResult.Fail("План обновления пуст.", null);
+                return UpdateApplyResult.Fail("План обновления пуст.", fallbackTarget);
             }
 
             string targetPath = plan.TargetPath;
+            if (string.IsNullOrEmpty(targetPath))
+            {
+                targetPath = fallbackTarget;
+            }
             string mode = plan.Mode ?? string.Empty;
             if (!string.Equals(mode, "installer", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(mode, "portable", StringComparison.OrdinalIgnoreCase))
@@ -256,6 +264,24 @@ namespace TariffGlow.Updates
                 return false;
             }
         }
+
+        /// <summary>
+        /// Удаляет Mark-of-the-Web у helper-копии. Само приложение уже
+        /// запущено пользователем, а helper — его доверенная копия; без этого
+        /// Windows может показать лишнее предупреждение при запуске помощника.
+        /// </summary>
+        internal static void RemoveZoneIdentifier(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath))
+            {
+                return;
+            }
+
+            DeleteFile(filePath + ":Zone.Identifier");
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool DeleteFile(string fileName);
 
         private static void WaitForParent(int parentProcessId, Action<string> log)
         {

@@ -405,6 +405,20 @@ namespace TariffGlow.Tests
                 delegate { });
             TestAssert.True(!result.Succeeded, "Неполная команда helper завершается ошибкой");
             TestAssert.Equal(null, result.TargetPath, "Для неполной команды нет пути перезапуска");
+
+            UpdateApplyResult fallback = UpdateApplier.Run(
+                new string[]
+                {
+                    "--apply-update",
+                    Path.Combine(Path.GetTempPath(), "missing-tariffglow-plan.json"),
+                    @"C:\Apps\TariffGlow\TariffGlow.exe"
+                },
+                delegate { });
+            TestAssert.True(!fallback.Succeeded, "Нечитаемый план завершается ошибкой");
+            TestAssert.Equal(
+                @"C:\Apps\TariffGlow\TariffGlow.exe",
+                fallback.TargetPath,
+                "При ошибке плана helper сохраняет путь для перезапуска");
         }
 
         private static UpdateService CreateService(
