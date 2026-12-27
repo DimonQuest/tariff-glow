@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build, test and package
+        shell: pwsh
+        run: ./package.ps1
+
+      - name: Smoke-test installer and uninstaller
+        shell: pwsh
+        run: ./tests/test-installer.ps1
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TariffGlow-windows
+          path: |
+            dist/TariffGlow-Setup-*.exe
+            dist/TariffGlow-*-portable.zip

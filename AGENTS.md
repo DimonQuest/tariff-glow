@@ -1,10 +1,10 @@
-# DeepSeek WorkTime
+# TariffGlow
 
 ## Agent skills
 
 ### Issue tracker
 
-Задачи и спецификации хранятся в GitHub Issues репозитория `DimonQuest/DeepSeek-WorkTime`. См. `docs/agents/issue-tracker.md`.
+Задачи и спецификации хранятся в GitHub Issues репозитория `DimonQuest/tariff-glow`. См. `docs/agents/issue-tracker.md`.
 
 ### Domain docs
 

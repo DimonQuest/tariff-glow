@@ -17,18 +17,19 @@ if (-not (Test-Path -LiteralPath $csc)) {
     throw 'Не найден компилятор C# из .NET Framework 4.8 (csc.exe). Установите .NET Framework 4.8.'
 }
 
-$sourceRoot = Join-Path $root 'src\DeepSeekWorkTime'
+$sourceRoot = Join-Path $root 'src\TariffGlow'
 $workTimeRoot = Join-Path $sourceRoot 'WorkTime'
 $settingsRoot = Join-Path $sourceRoot 'Settings'
 $infrastructureRoot = Join-Path $sourceRoot 'Infrastructure'
 # Чистые (без WinForms) файлы UI живут в отдельной папке и целиком попадают в тесты.
 $uiCoreRoot = Join-Path $sourceRoot 'UI\Core'
-$testsRoot = Join-Path $root 'tests\DeepSeekWorkTime.Tests'
+$testsRoot = Join-Path $root 'tests\TariffGlow.Tests'
 $artifactsRoot = Join-Path $root 'artifacts'
 $distRoot = Join-Path $root 'dist'
-$testExe = Join-Path $artifactsRoot 'DeepSeekWorkTime.Tests.exe'
-$appExe = Join-Path $distRoot 'DeepSeekWorkTime.exe'
+$testExe = Join-Path $artifactsRoot 'TariffGlow.Tests.exe'
+$appExe = Join-Path $distRoot 'TariffGlow.exe'
 $manifest = Join-Path $sourceRoot 'app.manifest'
+$icon = Join-Path $root 'assets\TariffGlow.ico'
 
 New-Item -ItemType Directory -Force -Path $artifactsRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $distRoot | Out-Null
@@ -64,11 +65,22 @@ if ($LASTEXITCODE -ne 0) {
 
 $appSources = @(Get-ChildItem -LiteralPath $sourceRoot -Recurse -Filter '*.cs' | ForEach-Object { $_.FullName })
 
-Write-Host 'Сборка DeepSeekWorkTime.exe...'
-& $csc @compilerArgs '/target:winexe' `
-    ("/win32manifest:" + $manifest) `
-    '/r:System.dll' '/r:System.Core.dll' '/r:System.Drawing.dll' '/r:System.Windows.Forms.dll' '/r:System.Runtime.Serialization.dll' `
-    ("/out:" + $appExe) @appSources
+Write-Host 'Сборка TariffGlow.exe...'
+$appCompilerArgs = @()
+$appCompilerArgs += $compilerArgs
+$appCompilerArgs += '/target:winexe'
+$appCompilerArgs += ("/win32manifest:" + $manifest)
+if (Test-Path -LiteralPath $icon) {
+    $appCompilerArgs += ("/win32icon:" + $icon)
+}
+$appCompilerArgs += '/r:System.dll'
+$appCompilerArgs += '/r:System.Core.dll'
+$appCompilerArgs += '/r:System.Drawing.dll'
+$appCompilerArgs += '/r:System.Windows.Forms.dll'
+$appCompilerArgs += '/r:System.Runtime.Serialization.dll'
+$appCompilerArgs += ("/out:" + $appExe)
+$appCompilerArgs += $appSources
+& $csc @appCompilerArgs
 if ($LASTEXITCODE -ne 0) {
     throw 'Не удалось собрать приложение.'
 }
@@ -87,13 +99,13 @@ if (-not $NoShortcut) {
         }
 
         New-Item -ItemType Directory -Force -Path $ShortcutDirectory | Out-Null
-        $shortcutPath = Join-Path $ShortcutDirectory 'DeepSeek WorkTime.lnk'
+        $shortcutPath = Join-Path $ShortcutDirectory 'TariffGlow.lnk'
         $shortcutShell = New-Object -ComObject WScript.Shell
         $shortcut = $shortcutShell.CreateShortcut($shortcutPath)
         $shortcut.TargetPath = $appExe
         $shortcut.WorkingDirectory = $distRoot
         $shortcut.IconLocation = $appExe + ',0'
-        $shortcut.Description = 'DeepSeek WorkTime — индикатор Дешёвого и Дорогого времени'
+        $shortcut.Description = 'TariffGlow — индикатор Дешёвого и Дорогого времени'
         $shortcut.Save()
         [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut)
         [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcutShell)
