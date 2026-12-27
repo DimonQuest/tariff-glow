@@ -1,12 +1,12 @@
-# TariffGlow 1.0.0
+# TariffGlow 1.0.0 — initial unsigned release
 
 Дата: 2026-12-27
 
 ## Русский
 
-TariffGlow — неофициальный виджет рабочего стола Windows, который показывает
-**Дешёвое** или **Дорогое время** DeepSeek API и время до **Следующего
-переключения**. Проект не связан с DeepSeek.
+**Это первый публичный релиз TariffGlow. Он не подписан цифровой подписью.**
+Windows может показать предупреждение SmartScreen «Неизвестный издатель» —
+это ожидаемо. Установщик работает без прав администратора.
 
 ### Что вошло в 1.0.0
 
@@ -22,8 +22,6 @@ TariffGlow — неофициальный виджет рабочего стол
 - Автообновление: фоновая проверка GitHub Releases при запуске и раз в сутки,
   ненавязчивая полоса «Обновление X», подтверждение пользователя, проверка
   SHA-256 и подписи SignPath Foundation перед установкой.
-- Установленная версия обновляется через установщик, portable — заменой
-  `TariffGlow.exe`; после обновления приложение перезапускается.
 - Тёмная, светлая и прозрачная темы, часы местного времени/UTC, обратный
   отсчёт до **Следующего переключения**, **Государственные праздники Китая**
   на 2026–2027 годы и их онлайн-обновление.
@@ -33,6 +31,31 @@ TariffGlow — неофициальный виджет рабочего стол
 - MIT-лицензия; third-party notices для `holiday-cn`; политики приватности и
   подписи кода.
 
+### Про подпись и автообновление
+
+- **1.0.0 не подписана.** Это стартовый релиз, чтобы проект уже был выпущен
+  до окончательного одобрения SignPath Foundation.
+- Встроенное автообновление принимает только подписанные обновления. Поэтому
+  1.0.0 не будет автоматически заменена другой неподписанной сборкой.
+- После одобрения SignPath Foundation планируется выпустить **1.0.1**,
+  подписанную сертификатом SignPath Foundation. Установленная 1.0.0 сможет
+  обновиться до неё через встроенное автообновление.
+- До выпуска подписанной версии **не используйте 1.0.0 как окончательный
+  production-релиз**, если для вас важна проверяемая подпись издателя.
+
+### Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate
+by [SignPath Foundation](https://signpath.org).
+
+- Authors, committers and reviewers: **DimonQuest**.
+- Approvers: **DimonQuest**.
+- Code signing policy: [CODE_SIGNING.md](https://github.com/DimonQuest/tariff-glow/blob/main/CODE_SIGNING.md).
+- Privacy policy: [PRIVACY.md](https://github.com/DimonQuest/tariff-glow/blob/main/PRIVACY.md).
+
+Текущий релиз 1.0.0 не подписан; подписанные релизы начнутся с 1.0.1 после
+одобрения SignPath Foundation. Каждый запрос на подпись одобряется вручную.
+
 ### Требования
 
 - Windows 10 или Windows 11, x64;
@@ -41,20 +64,19 @@ TariffGlow — неофициальный виджет рабочего стол
 
 ### Файлы релиза
 
-- `TariffGlow-Setup-1.0.0.exe` — установщик;
-- `TariffGlow-1.0.0-portable.zip` — portable-версия;
-- `TariffGlow.exe` — отдельный исполняемый файл;
+- `TariffGlow-Setup-1.0.0.exe` — установщик (неподписанный);
+- `TariffGlow-1.0.0-portable.zip` — portable-версия (неподписанная);
+- `TariffGlow.exe` — отдельный исполняемый файл (неподписанный);
 - `latest.json` — манифест автообновления;
 - `SHA256SUMS.txt` — контрольные суммы.
 
-Проверка подписи:
+Проверить, что 1.0.0 действительно не подписана:
 
 ```powershell
 Get-AuthenticodeSignature .\TariffGlow.exe
-Get-AuthenticodeSignature .\TariffGlow-Setup-1.0.0.exe
 ```
 
-Ожидается `Status = Valid` и подписант `SIGNPATH FOUNDATION`.
+Ожидается `Status = NotSigned`. Это нормально для стартового релиза.
 
 ### Ограничения
 
@@ -72,9 +94,9 @@ Get-AuthenticodeSignature .\TariffGlow-Setup-1.0.0.exe
 
 ## English
 
-TariffGlow is an unofficial Windows desktop widget that shows whether DeepSeek
-API pricing is currently in **Cheap** or **Expensive** time and how long remains
-until the **Next switch**. The project is not affiliated with DeepSeek.
+**This is the first public TariffGlow release. It is not digitally signed.**
+Windows may show an “Unknown publisher” SmartScreen warning; that is expected.
+The installer works without administrator rights.
 
 ### What's new in 1.0.0
 
@@ -88,14 +110,37 @@ until the **Next switch**. The project is not affiliated with DeepSeek.
 - Auto-update: background GitHub Releases check at startup and once a day, a
   subtle “Update X” notice, explicit user confirmation, and SHA-256 plus
   SignPath Foundation signature verification before applying.
-- Installed builds update through the installer; portable builds replace
-  `TariffGlow.exe`. The application restarts after the update.
 - Dark, light and transparent themes, local/UTC clock, countdown to the **Next
   switch**, Chinese public holidays for 2026–2027 and online holiday refresh.
 - Russian UI, Per-Monitor V2 scaling, saved window position, theme and UTC mode.
 - No telemetry, analytics or automatic log upload.
 - MIT License, third-party notices for `holiday-cn`, and privacy / code signing
   policies.
+
+### Signing and auto-update
+
+- **1.0.0 is unsigned.** It is an initial release so the project is already
+  published while the final SignPath Foundation approval is pending.
+- The built-in updater accepts only signed updates. Therefore 1.0.0 will not
+  automatically be replaced by another unsigned build.
+- After SignPath Foundation approval, a **1.0.1** release signed by the SignPath
+  Foundation certificate is planned. An installed 1.0.0 can update to it through
+  the built-in updater.
+- Until the signed release is available, **do not treat 1.0.0 as the final
+  production release** if a verifiable publisher signature matters to you.
+
+### Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate
+by [SignPath Foundation](https://signpath.org).
+
+- Authors, committers and reviewers: **DimonQuest**.
+- Approvers: **DimonQuest**.
+- Code signing policy: [CODE_SIGNING.md](https://github.com/DimonQuest/tariff-glow/blob/main/CODE_SIGNING.md).
+- Privacy policy: [PRIVACY.md](https://github.com/DimonQuest/tariff-glow/blob/main/PRIVACY.md).
+
+This 1.0.0 release is unsigned; signed releases will start with 1.0.1 after
+SignPath Foundation approval. Every signing request is approved manually.
 
 ### Requirements
 
@@ -105,20 +150,19 @@ until the **Next switch**. The project is not affiliated with DeepSeek.
 
 ### Release assets
 
-- `TariffGlow-Setup-1.0.0.exe` — installer;
-- `TariffGlow-1.0.0-portable.zip` — portable build;
-- `TariffGlow.exe` — standalone executable;
+- `TariffGlow-Setup-1.0.0.exe` — installer (unsigned);
+- `TariffGlow-1.0.0-portable.zip` — portable build (unsigned);
+- `TariffGlow.exe` — standalone executable (unsigned);
 - `latest.json` — update manifest;
 - `SHA256SUMS.txt` — checksums.
 
-Signature check:
+Check that 1.0.0 is indeed unsigned:
 
 ```powershell
 Get-AuthenticodeSignature .\TariffGlow.exe
-Get-AuthenticodeSignature .\TariffGlow-Setup-1.0.0.exe
 ```
 
-Expect `Status = Valid` and a `SIGNPATH FOUNDATION` signer.
+Expect `Status = NotSigned`. This is expected for the initial release.
 
 ### Limitations
 

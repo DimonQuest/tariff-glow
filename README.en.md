@@ -72,7 +72,7 @@ Neither installation nor normal use requires administrator rights.
 
 ## Installation
 
-After a release is published, use either:
+Downloads are available on the [releases page](https://github.com/DimonQuest/tariff-glow/releases). **Release 1.0.0 is the initial unsigned release; a signed 1.0.1 is planned after SignPath Foundation approval.** Use either:
 
 - **Installer:** run `TariffGlow-Setup-<version>.exe`. It installs per-user into
   `%LOCALAPPDATA%\Programs\TariffGlow`, creates shortcuts and can be removed
@@ -251,21 +251,28 @@ The schedule of **Expensive time** is fixed in code according to the
 The app does not scrape the pricing page or download the schedule; if DeepSeek
 changes the intervals, the code must be updated.
 
-## Privacy and signing
+## Code signing policy
+
+**Free code signing provided by SignPath.io, certificate by SignPath Foundation.**
+
+- Authors, committers and reviewers: **DimonQuest**.
+- Approvers: **DimonQuest**.
+- Full code signing policy: [CODE_SIGNING.md](CODE_SIGNING.md).
+- Privacy policy: [PRIVACY.md](PRIVACY.md).
 
 TariffGlow collects no telemetry and does not upload logs. Network access is
 used for holiday data, GitHub Releases update checks and downloads of a confirmed
 update. See [PRIVACY.md](PRIVACY.md).
 
-The code signing policy is in [CODE_SIGNING.md](CODE_SIGNING.md). The 1.0.0
-release is signed for free through SignPath Foundation in GitHub Actions; until
-SignPath approves the project, builds are unsigned and the updater rejects them.
+Release 1.0.0 is published without a digital signature; a signed 1.0.1 is
+planned after SignPath Foundation approval. The built-in updater accepts signed
+builds only.
 
 ## Status and limitations
 
-The repository is public, CI builds and verifies the installer, and auto-update
-is implemented and tested. SignPath signing and the 1.0.0 release are being
-configured.
+The first public release, 1.0.0, is available and is unsigned. CI builds and
+verifies the installer; auto-update is implemented and tested. SignPath
+Foundation approval and a signed 1.0.1 release are pending.
 
 Out of scope for the current version:
 

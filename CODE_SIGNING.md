@@ -9,8 +9,11 @@ by [SignPath Foundation](https://signpath.org).
 
 Release artifacts published from this repository — the Windows executable and
 the Windows installer — are signed through SignPath.io from a GitHub Actions
-build. Private signing keys remain inside SignPath and are not stored in this
-repository or exposed to contributors.
+build, starting with the 1.0.1 release. Private signing keys remain inside
+SignPath and are not stored in this repository or exposed to contributors.
+
+Release 1.0.0 is an initial unsigned release published before SignPath
+Foundation approval. The built-in updater rejects unsigned artifacts.
 
 Only artifacts built from the public repository at
 https://github.com/DimonQuest/tariff-glow from a reviewed release commit are
@@ -39,14 +42,23 @@ Get-AuthenticodeSignature .\TariffGlow-Setup-1.0.0.exe
 A valid release signature should show the SignPath Foundation certificate and
 the SignPath.io timestamp.
 
-## Roles
+## Team roles and members
 
-- **Maintainer and release approver:** DimonQuest
+- **Authors and committers:** DimonQuest
+- **Reviewers:** DimonQuest
+- **Approvers:** DimonQuest
 - **Signing service and certificate holder:** SignPath Foundation / SignPath.io
 - **Build system:** GitHub Actions
 
-The maintainer reviews release changes and approves a signing request only for
-artifacts produced by the public build.
+DimonQuest maintains the source code, reviews release changes and approves each
+signing request only for artifacts produced by the public build. Every signing
+request is approved manually.
+
+## Current release status
+
+Release 1.0.0 is unsigned. Signed releases begin with 1.0.1 after SignPath
+Foundation approval. The 1.0.0 release can update to a newer signed release
+through the built-in updater.
 
 ## Privacy
 
